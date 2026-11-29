@@ -197,15 +197,6 @@ class MarkerPanelWidget(QFrame):
         actions_row.addWidget(self._delete_btn)
         layout.addLayout(actions_row)
 
-        # Rappel discret de la suite (Incrément 3)
-        next_label = QLabel(
-            "Incrément 3 à suivre : fiche de synthèse, export JSON/Markdown & sauvegarde SQLite.",
-            self,
-        )
-        next_label.setObjectName("MutedText")
-        next_label.setWordWrap(True)
-        layout.addWidget(next_label)
-
     def _connect_signals(self) -> None:
         self._add_btn.clicked.connect(self._on_add_clicked)
         self._edit_btn.clicked.connect(self._on_edit_clicked)

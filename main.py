@@ -12,7 +12,7 @@ if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
 from runnote.database import SQLiteRepository  # noqa: E402
-from runnote.services import MarkerService, RunService  # noqa: E402
+from runnote.services import ExportBackupService, MarkerService, RunService  # noqa: E402
 from runnote.ui.main_window import MainWindow  # noqa: E402
 
 
@@ -22,11 +22,12 @@ def main() -> int:
     repo = SQLiteRepository(db_path)
     run_service = RunService(repo)
     marker_service = MarkerService(repo)
+    export_service = ExportBackupService(repo)
 
     app = QApplication(sys.argv)
     app.setApplicationName("RunNote & CutSheet V2")
 
-    window = MainWindow(run_service, marker_service)
+    window = MainWindow(run_service, marker_service, export_service)
     window.show()
     return app.exec()
 

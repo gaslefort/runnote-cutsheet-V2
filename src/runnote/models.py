@@ -98,6 +98,7 @@ class VideoRun:
     id: Optional[int] = None
     run_date: str = ""
     category: str = ""
+    run_time: str = ""
     status: str = RunStatus.A_ANALYSER.value
     notes: str = ""
     last_position_seconds: float = 0.0

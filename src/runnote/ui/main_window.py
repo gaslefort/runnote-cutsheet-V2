@@ -21,15 +21,17 @@ from PySide6.QtWidgets import (
     QPlainTextEdit,
     QPushButton,
     QSplitter,
+    QTabWidget,
     QTextEdit,
     QVBoxLayout,
     QWidget,
 )
 
 from ..models import VideoRun
-from ..services import MarkerService, RunService
+from ..services import ExportBackupService, MarkerService, RunService
 from .marker_panel import MarkerPanelWidget
 from .player_widget import VideoPlayerWidget
+from .summary_panel import RunSummaryPanelWidget
 
 
 VIDEO_FILE_FILTER = (
@@ -133,6 +135,24 @@ QComboBox QAbstractItemView {
     color: #F3F4F6;
     selection-background-color: #2563EB;
 }
+QTabWidget::pane {
+    border: none;
+}
+QTabBar::tab {
+    background-color: #1F2937;
+    color: #9CA3AF;
+    border: 1px solid #374151;
+    border-bottom: none;
+    border-top-left-radius: 6px;
+    border-top-right-radius: 6px;
+    padding: 7px 14px;
+    margin-right: 3px;
+    font-weight: 600;
+}
+QTabBar::tab:selected {
+    background-color: #2563EB;
+    color: #FFFFFF;
+}
 """
 
 
@@ -143,15 +163,17 @@ class MainWindow(QMainWindow):
         self,
         run_service: RunService,
         marker_service: Optional[MarkerService] = None,
+        export_service: Optional[ExportBackupService] = None,
     ) -> None:
         super().__init__()
         self.run_service = run_service
         self.marker_service = marker_service or MarkerService(run_service.repo)
+        self.export_service = export_service or ExportBackupService(run_service.repo)
         self._current_run: Optional[VideoRun] = None
         self._runs_by_id: dict[int, VideoRun] = {}
 
         self.setWindowTitle("RunNote & CutSheet (V2) — Application locale")
-        self.resize(1240, 740)
+        self.resize(1280, 760)
         self.setStyleSheet(APP_STYLESHEET)
 
         self._build_ui()
@@ -181,9 +203,10 @@ class MainWindow(QMainWindow):
         return super().eventFilter(watched, event)
 
     def closeEvent(self, event: QCloseEvent) -> None:
-        """Sauvegarde la position courante, nettoie les filtres et ferme proprement le lecteur."""
+        """Sauvegarde position et fiche, nettoie les filtres et ferme proprement le lecteur."""
         self._autosave_timer.stop()
         self._save_current_position()
+        self._summary_panel.save_if_dirty()
         app = QApplication.instance()
         if app is not None:
             app.removeEventFilter(self)
@@ -201,13 +224,24 @@ class MainWindow(QMainWindow):
 
         splitter.addWidget(self._build_library_panel())
         splitter.addWidget(self._build_player_panel())
+
+        self._right_tabs = QTabWidget(self)
+        self._right_tabs.setFocusPolicy(Qt.NoFocus)
         self._marker_panel = MarkerPanelWidget(
             self.marker_service,
             get_current_time_cb=self._player_widget.current_time_seconds,
-            parent=self,
+            parent=self._right_tabs,
         )
-        splitter.addWidget(self._marker_panel)
-        splitter.setSizes([280, 620, 340])
+        self._summary_panel = RunSummaryPanelWidget(
+            self.run_service,
+            self.export_service,
+            parent=self._right_tabs,
+        )
+        self._right_tabs.addTab(self._marker_panel, "Marqueurs")
+        self._right_tabs.addTab(self._summary_panel, "Fiche & Export")
+
+        splitter.addWidget(self._right_tabs)
+        splitter.setSizes([270, 620, 380])
 
     def _build_library_panel(self) -> QFrame:
         panel = QFrame(self)
@@ -326,6 +360,7 @@ class MainWindow(QMainWindow):
         self._player_widget.playback_paused.connect(self._on_playback_paused)
         self._player_widget.playback_stopped.connect(self._on_playback_stopped)
         self._marker_panel.marker_selected_seek.connect(self._on_marker_seek_requested)
+        self._summary_panel.database_restored.connect(self._on_database_restored)
 
     def _set_run_actions_enabled(self, enabled: bool) -> None:
         for btn in (self._rename_btn, self._relocate_btn, self._remove_btn):
@@ -383,6 +418,7 @@ class MainWindow(QMainWindow):
     ) -> None:
         """Recharge la liste depuis SQLite et vérifie l'existence de chaque fichier."""
         self._save_current_position()
+        self._summary_panel.save_if_dirty()
         target_id = select_run_id or (self._current_run.id if self._current_run else None)
         runs = self.run_service.list_runs()
         self._runs_by_id = {r.id: r for r in runs if r.id is not None}
@@ -423,6 +459,7 @@ class MainWindow(QMainWindow):
         self._missing_banner.setVisible(False)
         self._player_widget.clear_video()
         self._marker_panel.set_run(None)
+        self._summary_panel.set_run(None)
 
     def _on_run_selected(
         self,
@@ -454,6 +491,7 @@ class MainWindow(QMainWindow):
         self._orig_path_label.setText(f"Chemin complet : {run.file_path}")
         self._update_last_pos_display(run)
         self._marker_panel.set_run(run)
+        self._summary_panel.set_run(run)
 
         if available:
             self._missing_banner.setVisible(False)
@@ -573,7 +611,14 @@ class MainWindow(QMainWindow):
 
         self.run_service.remove_from_library(self._current_run.id)
         self._current_run = None
+        self._summary_panel._is_dirty = False
+        self._summary_panel.set_run(None)
         self.refresh_runs_list()
+
+    def _on_database_restored(self) -> None:
+        self._current_run = None
+        self._player_widget.clear_video()
+        self.refresh_runs_list(force_reload=True)
 
     def _on_playback_error(self, message: str) -> None:
         QMessageBox.warning(self, "Erreur de lecture vidéo", message)

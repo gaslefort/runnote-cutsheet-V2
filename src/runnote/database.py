@@ -18,6 +18,7 @@ CREATE TABLE IF NOT EXISTS runs (
     virtual_alias         TEXT NOT NULL,
     run_date              TEXT NOT NULL DEFAULT '',
     category              TEXT NOT NULL DEFAULT '',
+    run_time              TEXT NOT NULL DEFAULT '',
     status                TEXT NOT NULL DEFAULT 'À analyser',
     notes                 TEXT NOT NULL DEFAULT '',
     last_position_seconds REAL NOT NULL DEFAULT 0.0,
@@ -64,16 +65,19 @@ class SQLiteRepository:
 
     def init_schema(self) -> None:
         """Crée les tables runs et markers si besoin et applique les migrations légères."""
+        migrations = (
+            ("last_position_seconds", "REAL NOT NULL DEFAULT 0.0"),
+            ("run_time", "TEXT NOT NULL DEFAULT ''"),
+        )
         with self._connect() as conn:
             conn.executescript(SCHEMA_SQL)
             columns = {
                 row["name"]
                 for row in conn.execute("PRAGMA table_info(runs)").fetchall()
             }
-            if "last_position_seconds" not in columns:
-                conn.execute(
-                    "ALTER TABLE runs ADD COLUMN last_position_seconds REAL NOT NULL DEFAULT 0.0"
-                )
+            for col_name, col_def in migrations:
+                if col_name not in columns:
+                    conn.execute(f"ALTER TABLE runs ADD COLUMN {col_name} {col_def}")
 
     @staticmethod
     def _row_to_run(row: sqlite3.Row) -> VideoRun:
@@ -84,6 +88,7 @@ class SQLiteRepository:
             virtual_alias=row["virtual_alias"],
             run_date=row["run_date"],
             category=row["category"],
+            run_time=row["run_time"],
             status=row["status"],
             notes=row["notes"],
             last_position_seconds=float(row["last_position_seconds"]),
@@ -116,9 +121,9 @@ class SQLiteRepository:
                     """
                     INSERT INTO runs (
                         original_filename, file_path, virtual_alias,
-                        run_date, category, status, notes, last_position_seconds,
-                        created_at, updated_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        run_date, category, run_time, status, notes,
+                        last_position_seconds, created_at, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         run.original_filename,
@@ -126,6 +131,7 @@ class SQLiteRepository:
                         run.virtual_alias,
                         run.run_date,
                         run.category,
+                        run.run_time,
                         run.status,
                         run.notes,
                         max(0.0, float(run.last_position_seconds)),
@@ -199,7 +205,7 @@ class SQLiteRepository:
             ) from exc
 
     def update_run_summary(self, run: VideoRun) -> None:
-        """Enregistre la fiche de synthèse (date, catégorie, statut, notes) d'une run."""
+        """Enregistre la fiche de synthèse (date, catégorie, temps, statut, notes) d'une run."""
         if run.id is None:
             raise ValueError("Impossible de mettre à jour une run sans identifiant.")
         now = current_iso_timestamp()
@@ -207,13 +213,15 @@ class SQLiteRepository:
             conn.execute(
                 """
                 UPDATE runs
-                SET virtual_alias = ?, run_date = ?, category = ?, status = ?, notes = ?, updated_at = ?
+                SET virtual_alias = ?, run_date = ?, category = ?, run_time = ?,
+                    status = ?, notes = ?, updated_at = ?
                 WHERE id = ?
                 """,
                 (
                     run.virtual_alias,
                     run.run_date,
                     run.category,
+                    run.run_time,
                     run.status,
                     run.notes,
                     now,
@@ -285,3 +293,55 @@ class SQLiteRepository:
         """Supprime un marqueur par son identifiant."""
         with self._connect() as conn:
             conn.execute("DELETE FROM markers WHERE id = ?", (marker_id,))
+
+    # --- Sauvegarde et restauration SQLite ---
+
+    def backup_to(self, dest_path: Path | str) -> Path:
+        """Copie proprement la base SQLite active vers un fichier de sauvegarde."""
+        target = Path(dest_path).expanduser().resolve()
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with self._connect() as src_conn:
+            dst_conn = sqlite3.connect(target)
+            try:
+                src_conn.backup(dst_conn)
+            finally:
+                dst_conn.close()
+        return target
+
+    def restore_from(self, src_path: Path | str) -> None:
+        """Vérifie puis restaure une sauvegarde SQLite valide dans la base locale."""
+        source = Path(src_path).expanduser().resolve()
+        if not source.is_file():
+            raise FileNotFoundError(f"Fichier de sauvegarde introuvable : {source}")
+
+        try:
+            src_conn = sqlite3.connect(source)
+        except sqlite3.Error as exc:
+            raise ValueError("Impossible d'ouvrir le fichier comme base SQLite.") from exc
+
+        try:
+            integrity = src_conn.execute("PRAGMA integrity_check").fetchone()
+            if not integrity or integrity[0] != "ok":
+                raise ValueError("La sauvegarde sélectionnée est corrompue.")
+            tables = {
+                row[0]
+                for row in src_conn.execute(
+                    "SELECT name FROM sqlite_master WHERE type = 'table'"
+                ).fetchall()
+            }
+            if not {"runs", "markers"}.issubset(tables):
+                raise ValueError(
+                    "Ce fichier SQLite ne correspond pas à une sauvegarde RunNote & CutSheet."
+                )
+
+            with self._connect() as dst_conn:
+                src_conn.backup(dst_conn)
+        except sqlite3.DatabaseError as exc:
+            raise ValueError(
+                "Le fichier sélectionné n'est pas une base de données SQLite valide."
+            ) from exc
+        finally:
+            src_conn.close()
+
+        # Met à niveau le schéma si la sauvegarde provient d'une version antérieure
+        self.init_schema()
