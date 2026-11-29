@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
     QPlainTextEdit,
     QPushButton,
     QSplitter,
+    QStatusBar,
     QTabWidget,
     QTextEdit,
     QVBoxLayout,
@@ -191,14 +192,18 @@ class MainWindow(QMainWindow):
             app.installEventFilter(self)
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
-        """Intercepte Espace pour Lire/Pause sauf lors de la saisie dans un champ texte."""
-        if event.type() == QEvent.KeyPress and event.key() == Qt.Key_Space:
-            if self.isActiveWindow() and not event.isAutoRepeat():
+        """Intercepte Espace pour Lire/Pause et M pour poser un marqueur rapide."""
+        if event.type() == QEvent.KeyPress and not event.isAutoRepeat():
+            if self.isActiveWindow():
                 focus = QApplication.focusWidget()
-                if not isinstance(
+                is_text_input = isinstance(
                     focus, (QLineEdit, QTextEdit, QPlainTextEdit, QAbstractSpinBox)
-                ):
+                )
+                if event.key() == Qt.Key_Space and not is_text_input:
                     self._player_widget.toggle_play_pause()
+                    return True
+                if event.key() == Qt.Key_M and not is_text_input:
+                    self._on_quick_add_marker()
                     return True
         return super().eventFilter(watched, event)
 
@@ -242,6 +247,21 @@ class MainWindow(QMainWindow):
 
         splitter.addWidget(self._right_tabs)
         splitter.setSizes([270, 620, 380])
+
+        # Barre d'état en bas de la fenêtre
+        self._app_status_bar = QStatusBar(self)
+        self._app_status_bar.setStyleSheet(
+            "QStatusBar { background-color: #0F172A; color: #9CA3AF; font-size: 12px; "
+            "border-top: 1px solid #1E293B; }"
+        )
+        self.setStatusBar(self._app_status_bar)
+        self._status_runs_label = QLabel("", self._app_status_bar)
+        self._status_shortcut_label = QLabel(
+            "Espace : Lire/Pause  ·  M : Marqueur rapide", self._app_status_bar
+        )
+        self._status_shortcut_label.setStyleSheet("color: #6B7280;")
+        self._app_status_bar.addWidget(self._status_runs_label, stretch=1)
+        self._app_status_bar.addPermanentWidget(self._status_shortcut_label)
 
     def _build_library_panel(self) -> QFrame:
         panel = QFrame(self)
@@ -413,6 +433,24 @@ class MainWindow(QMainWindow):
         if self._player_widget.is_playing():
             self._save_current_position()
 
+    def _on_quick_add_marker(self) -> None:
+        """Raccourci clavier M : ouvre la boîte de dialogue d'ajout de marqueur à l'instant courant."""
+        if self._current_run is None or not self._current_run.is_available:
+            return
+        self._marker_panel.open_add_marker_dialog()
+
+    def _update_status_bar(self) -> None:
+        """Met à jour la barre d'état avec le nombre de vidéos et de marqueurs."""
+        n_runs = self._runs_list.count()
+        n_markers = 0
+        if self._current_run and self._current_run.id is not None:
+            n_markers = len(self.marker_service.list_markers(self._current_run.id))
+        self._status_runs_label.setText(
+            f"  {n_runs} vidéo{'s' if n_runs != 1 else ''} en bibliothèque"
+            f"  ·  {n_markers} marqueur{'s' if n_markers != 1 else ''}"
+            f"  ·  base : runnote.db"
+        )
+
     def refresh_runs_list(
         self, select_run_id: Optional[int] = None, force_reload: bool = False
     ) -> None:
@@ -448,6 +486,7 @@ class MainWindow(QMainWindow):
             self._load_selected_run(runs[0], force_reload=force_reload)
         else:
             self._clear_selection()
+        self._update_status_bar()
 
     def _clear_selection(self) -> None:
         self._current_run = None

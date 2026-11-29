@@ -218,6 +218,10 @@ class MarkerPanelWidget(QFrame):
         self._set_run_controls_enabled(run is not None and run.id is not None)
         self.refresh_markers()
 
+    def open_add_marker_dialog(self) -> None:
+        """Point d'entrée public pour le raccourci clavier M : ouvre la boîte d'ajout."""
+        self._on_add_clicked()
+
     def refresh_markers(self, select_marker_id: Optional[int] = None) -> None:
         """Recharge la liste des marqueurs triée chronologiquement depuis SQLite."""
         self._markers_list.blockSignals(True)

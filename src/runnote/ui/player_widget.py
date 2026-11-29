@@ -9,6 +9,7 @@ from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer, QVideoFrame
 from PySide6.QtMultimediaWidgets import QVideoWidget
 from PySide6.QtWidgets import (
     QApplication,
+    QComboBox,
     QHBoxLayout,
     QLabel,
     QPushButton,
@@ -136,6 +137,24 @@ class VideoPlayerWidget(QWidget):
         for btn in (self._play_pause_btn, self._stop_btn, self._back_5s_btn, self._fwd_5s_btn):
             btn.setFocusPolicy(Qt.NoFocus)
 
+        # Contrôle de vitesse de lecture (Priorité 2 du cahier de charge)
+        self._speed_combo = QComboBox(self)
+        self._speed_combo.setFocusPolicy(Qt.NoFocus)
+        self._speed_combo.setToolTip("Vitesse de lecture")
+        self._speed_combo.setMinimumWidth(72)
+        _SPEED_OPTIONS = [
+            ("0.25×", 0.25),
+            ("0.5×", 0.5),
+            ("0.75×", 0.75),
+            ("1×", 1.0),
+            ("1.25×", 1.25),
+            ("1.5×", 1.5),
+            ("2×", 2.0),
+        ]
+        for label, rate in _SPEED_OPTIONS:
+            self._speed_combo.addItem(label, rate)
+        self._speed_combo.setCurrentIndex(3)  # 1× par défaut
+
         self._status_label = QLabel("", self)
         self._status_label.setObjectName("MutedText")
 
@@ -158,7 +177,9 @@ class VideoPlayerWidget(QWidget):
         controls_row.addWidget(self._stop_btn)
         controls_row.addWidget(self._back_5s_btn)
         controls_row.addWidget(self._fwd_5s_btn)
-        controls_row.addSpacing(8)
+        controls_row.addSpacing(4)
+        controls_row.addWidget(self._speed_combo)
+        controls_row.addSpacing(4)
         controls_row.addWidget(self._status_label, stretch=1)
         controls_row.addWidget(self._volume_label)
         controls_row.addWidget(self._volume_slider)
@@ -174,6 +195,7 @@ class VideoPlayerWidget(QWidget):
         self._position_slider.sliderReleased.connect(self._on_slider_released)
         self._position_slider.sliderMoved.connect(self._on_slider_moved)
         self._volume_slider.valueChanged.connect(self._on_volume_changed)
+        self._speed_combo.currentIndexChanged.connect(self._on_speed_changed)
 
         self._media_player.positionChanged.connect(self._on_position_changed)
         self._media_player.durationChanged.connect(self._on_duration_changed)
@@ -296,6 +318,8 @@ class VideoPlayerWidget(QWidget):
         QApplication.processEvents()
 
         self._media_player.setSource(QUrl.fromLocalFile(str(resolved)))
+        self._speed_combo.setCurrentIndex(3)  # Réinitialise à 1×
+        self._media_player.setPlaybackRate(1.0)
         self._set_controls_enabled(True)
 
     def clear_video(self) -> None:
@@ -391,6 +415,12 @@ class VideoPlayerWidget(QWidget):
         self._audio_output.setVolume(value / 100.0)
         self._volume_label.setText(f"Volume : {value} %")
 
+    def _on_speed_changed(self, _index: int) -> None:
+        """Applique la vitesse de lecture sélectionnée par l'utilisateur."""
+        rate = self._speed_combo.currentData()
+        if rate is not None:
+            self._media_player.setPlaybackRate(float(rate))
+
     def _on_video_frame_changed(self, frame: QVideoFrame) -> None:
         if not frame.isValid():
             return
@@ -450,7 +480,7 @@ class VideoPlayerWidget(QWidget):
         if status in (QMediaPlayer.LoadingMedia, QMediaPlayer.BufferingMedia):
             self._status_label.setText("Chargement de la vidéo en cours...")
         elif status in (QMediaPlayer.LoadedMedia, QMediaPlayer.BufferedMedia):
-            self._status_label.setText("Prêt (Espace : Lire/Pause)")
+            self._status_label.setText("Prêt (Espace : Lire/Pause · M : Marqueur)")
             self._try_start_initial_preview()
         elif status == QMediaPlayer.EndOfMedia:
             self._cancel_preview_state()
