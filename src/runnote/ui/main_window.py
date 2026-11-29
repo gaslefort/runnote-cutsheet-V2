@@ -3,7 +3,7 @@
 from pathlib import Path
 from typing import Optional
 
-from PySide6.QtCore import QEvent, QObject, Qt
+from PySide6.QtCore import QEvent, QObject, Qt, QTimer
 from PySide6.QtGui import QCloseEvent, QColor
 from PySide6.QtWidgets import (
     QAbstractSpinBox,
@@ -137,6 +137,12 @@ class MainWindow(QMainWindow):
         self._connect_signals()
         self.refresh_runs_list()
 
+        # Sauvegarde périodique de la position toutes les 5 s pendant la lecture
+        self._autosave_timer = QTimer(self)
+        self._autosave_timer.setInterval(5000)
+        self._autosave_timer.timeout.connect(self._on_autosave_tick)
+        self._autosave_timer.start()
+
         app = QApplication.instance()
         if app is not None:
             app.installEventFilter(self)
@@ -154,7 +160,9 @@ class MainWindow(QMainWindow):
         return super().eventFilter(watched, event)
 
     def closeEvent(self, event: QCloseEvent) -> None:
-        """Nettoie le filtre d'événements global et arrête le lecteur à la fermeture."""
+        """Sauvegarde la position courante, nettoie les filtres et ferme proprement le lecteur."""
+        self._autosave_timer.stop()
+        self._save_current_position()
         app = QApplication.instance()
         if app is not None:
             app.removeEventFilter(self)
@@ -270,9 +278,12 @@ class MainWindow(QMainWindow):
         self._orig_path_label = QLabel("Chemin complet : —", meta_frame)
         self._orig_path_label.setObjectName("MutedText")
         self._orig_path_label.setWordWrap(True)
+        self._last_pos_label = QLabel("Dernière position mémorisée : —", meta_frame)
+        self._last_pos_label.setObjectName("MutedText")
 
         meta_layout.addWidget(self._orig_name_label)
         meta_layout.addWidget(self._orig_path_label)
+        meta_layout.addWidget(self._last_pos_label)
         layout.addWidget(meta_frame)
 
         return panel
@@ -314,15 +325,65 @@ class MainWindow(QMainWindow):
         self._remove_btn.clicked.connect(self._on_remove_clicked)
         self._runs_list.currentItemChanged.connect(self._on_run_selected)
         self._player_widget.playback_error.connect(self._on_playback_error)
+        self._player_widget.playback_paused.connect(self._on_playback_paused)
+        self._player_widget.playback_stopped.connect(self._on_playback_stopped)
 
     def _set_run_actions_enabled(self, enabled: bool) -> None:
         for btn in (self._rename_btn, self._relocate_btn, self._remove_btn):
             btn.setEnabled(enabled)
 
+    @staticmethod
+    def _format_run_item_text(run: VideoRun) -> str:
+        prefix = "[OK]" if run.is_available else "[Introuvable]"
+        if run.last_position_seconds >= 1.0:
+            return f"{prefix} {run.display_title()} ({run.formatted_last_position()})"
+        return f"{prefix} {run.display_title()}"
+
+    def _update_last_pos_display(self, run: Optional[VideoRun]) -> None:
+        if run is None:
+            self._last_pos_label.setText("Dernière position mémorisée : —")
+            return
+        if run.last_position_seconds >= 1.0:
+            self._last_pos_label.setText(
+                f"Dernière position mémorisée : {run.formatted_last_position()} (reprise auto)"
+            )
+        else:
+            self._last_pos_label.setText("Dernière position mémorisée : 00:00 (début)")
+
+    def _save_current_position(self, override_seconds: Optional[float] = None) -> None:
+        if self._current_run is None or self._current_run.id is None:
+            return
+        if override_seconds is None and not self._player_widget.can_save_position():
+            return
+        pos = (
+            override_seconds
+            if override_seconds is not None
+            else self._player_widget.current_time_seconds()
+        )
+        saved = self.run_service.save_playback_position(self._current_run.id, pos)
+        self._current_run.last_position_seconds = saved
+        self._update_last_pos_display(self._current_run)
+        for row in range(self._runs_list.count()):
+            item = self._runs_list.item(row)
+            if item.data(Qt.UserRole) == self._current_run.id:
+                item.setText(self._format_run_item_text(self._current_run))
+                break
+
+    def _on_playback_paused(self, position_seconds: float) -> None:
+        self._save_current_position(override_seconds=position_seconds)
+
+    def _on_playback_stopped(self) -> None:
+        self._save_current_position(override_seconds=0.0)
+
+    def _on_autosave_tick(self) -> None:
+        if self._player_widget.is_playing():
+            self._save_current_position()
+
     def refresh_runs_list(
         self, select_run_id: Optional[int] = None, force_reload: bool = False
     ) -> None:
         """Recharge la liste depuis SQLite et vérifie l'existence de chaque fichier."""
+        self._save_current_position()
         target_id = select_run_id or (self._current_run.id if self._current_run else None)
         runs = self.run_service.list_runs()
         self._runs_by_id = {r.id: r for r in runs if r.id is not None}
@@ -331,8 +392,7 @@ class MainWindow(QMainWindow):
         self._runs_list.clear()
         selected_row = -1
         for idx, run in enumerate(runs):
-            prefix = "[OK]" if run.is_available else "[Introuvable]"
-            item = QListWidgetItem(f"{prefix} {run.display_title()}")
+            item = QListWidgetItem(self._format_run_item_text(run))
             item.setData(Qt.UserRole, run.id)
             if not run.is_available:
                 item.setForeground(QColor("#FCA5A5"))
@@ -360,6 +420,7 @@ class MainWindow(QMainWindow):
         self._selected_title_label.setText("Aucune vidéo sélectionnée")
         self._orig_name_label.setText("Fichier d'origine sur disque : —")
         self._orig_path_label.setText("Chemin complet : —")
+        self._update_last_pos_display(None)
         self._missing_banner.setVisible(False)
         self._player_widget.clear_video()
 
@@ -379,6 +440,9 @@ class MainWindow(QMainWindow):
         self._load_selected_run(run)
 
     def _load_selected_run(self, run: VideoRun, force_reload: bool = False) -> None:
+        if self._current_run is not None and self._current_run.id != run.id:
+            self._save_current_position()
+
         self._current_run = run
         self._set_run_actions_enabled(True)
         available = self.run_service.verify_availability(run)
@@ -388,10 +452,15 @@ class MainWindow(QMainWindow):
             f"Fichier d'origine sur disque (inchangé) : {run.original_filename}"
         )
         self._orig_path_label.setText(f"Chemin complet : {run.file_path}")
+        self._update_last_pos_display(run)
 
         if available:
             self._missing_banner.setVisible(False)
-            self._player_widget.load_video(run.file_path, force_reload=force_reload)
+            self._player_widget.load_video(
+                run.file_path,
+                start_position_seconds=run.last_position_seconds,
+                force_reload=force_reload,
+            )
         else:
             self._missing_banner.setVisible(True)
             self._player_widget.clear_video()

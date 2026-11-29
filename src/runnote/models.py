@@ -53,6 +53,7 @@ class VideoRun:
     category: str = ""
     status: str = RunStatus.A_ANALYSER.value
     notes: str = ""
+    last_position_seconds: float = 0.0
     created_at: str = ""
     updated_at: str = ""
     is_available: bool = True
@@ -61,6 +62,10 @@ class VideoRun:
         """Retourne l'alias virtuel défini par l'utilisateur ou le nom d'origine."""
         alias = self.virtual_alias.strip()
         return alias if alias else self.original_filename
+
+    def formatted_last_position(self) -> str:
+        """Retourne la dernière position de lecture formatée (MM:SS ou HH:MM:SS)."""
+        return format_seconds(self.last_position_seconds)
 
     def check_file_exists(self) -> bool:
         """Vérifie sans modifier le disque si le fichier vidéo d'origine existe."""

@@ -87,6 +87,12 @@ class RunService:
         updated.is_available = True
         return updated
 
+    def save_playback_position(self, run_id: int, position_seconds: float) -> float:
+        """Mémorise en SQLite l'instant où l'utilisateur s'est arrêté pour reprendre plus tard."""
+        clamped = max(0.0, round(float(position_seconds), 2))
+        self.repo.update_run_position(run_id, clamped)
+        return clamped
+
     def remove_from_library(self, run_id: int) -> None:
         """Retire l'entrée de la base SQLite sans jamais supprimer la vidéo du disque dur."""
         self.repo.delete_run(run_id)
