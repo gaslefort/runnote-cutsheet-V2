@@ -58,6 +58,8 @@ class VideoPlayerWidget(QWidget):
 
     playback_error = Signal(str)
     position_seconds_changed = Signal(float)
+    playback_paused = Signal(float)
+    playback_stopped = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -68,7 +70,11 @@ class VideoPlayerWidget(QWidget):
 
         self._last_valid_frame: Optional[QVideoFrame] = None
         self._pending_initial_preview = False
+        self._pending_initial_seek_ms = 0
         self._awaiting_preview_frame = False
+        self._suppress_pause_save = False
+        self._preview_target_ms = 0
+        self._stale_preview_skips = 0
 
         self._preview_timeout = QTimer(self)
         self._preview_timeout.setSingleShot(True)
@@ -171,6 +177,7 @@ class VideoPlayerWidget(QWidget):
 
         self._media_player.positionChanged.connect(self._on_position_changed)
         self._media_player.durationChanged.connect(self._on_duration_changed)
+        self._media_player.seekableChanged.connect(self._on_seekable_changed)
         self._media_player.playbackStateChanged.connect(self._on_state_changed)
         self._media_player.mediaStatusChanged.connect(self._on_media_status_changed)
         self._media_player.errorOccurred.connect(self._on_media_error)
@@ -189,16 +196,22 @@ class VideoPlayerWidget(QWidget):
     def _cancel_preview_state(self) -> None:
         self._pending_initial_preview = False
         self._awaiting_preview_frame = False
+        self._suppress_pause_save = False
+        self._preview_target_ms = 0
+        self._stale_preview_skips = 0
         self._preview_timeout.stop()
         self._audio_output.setMuted(False)
 
-    def _start_frame_preview(self) -> None:
+    def _start_frame_preview(self, suppress_save: bool = False, target_ms: int = 0) -> None:
         """Décode une seule image en sourdine afin d'afficher la frame au chargement ou après un saut en pause."""
         if not self._media_player.hasVideo():
             return
+        self._suppress_pause_save = suppress_save
         self._awaiting_preview_frame = True
+        self._preview_target_ms = target_ms
+        self._stale_preview_skips = 0
         self._audio_output.setMuted(True)
-        self._preview_timeout.start(1500)
+        self._preview_timeout.start(3500)
         self._media_player.play()
 
     def _show_paused_frame(self) -> None:
@@ -210,6 +223,7 @@ class VideoPlayerWidget(QWidget):
 
     def _complete_frame_preview(self) -> None:
         if self._current_source_path is None:
+            self._suppress_pause_save = False
             self._audio_output.setMuted(False)
             return
         self._media_player.pause()
@@ -219,11 +233,41 @@ class VideoPlayerWidget(QWidget):
     def _on_preview_timeout(self) -> None:
         if self._awaiting_preview_frame:
             self._awaiting_preview_frame = False
+            self._preview_target_ms = 0
+            self._stale_preview_skips = 0
             self._media_player.pause()
             self._audio_output.setMuted(False)
             self._show_paused_frame()
 
-    def load_video(self, file_path: str, force_reload: bool = False) -> None:
+    def _try_start_initial_preview(self) -> None:
+        """Applique la position sauvegardée une fois le média chargé et prêt à se déplacer."""
+        if not self._pending_initial_preview:
+            return
+        if self._media_player.mediaStatus() not in (
+            QMediaPlayer.LoadedMedia,
+            QMediaPlayer.BufferedMedia,
+        ):
+            return
+        duration_ms = self._duration_ms or self._media_player.duration()
+        target_ms = 0
+        if self._pending_initial_seek_ms > 0:
+            if not self._media_player.isSeekable() or duration_ms <= 0:
+                return
+            if self._pending_initial_seek_ms < duration_ms - 1000:
+                target_ms = self._pending_initial_seek_ms
+            self._pending_initial_seek_ms = 0
+
+        self._pending_initial_preview = False
+        if target_ms > 0:
+            self._media_player.setPosition(target_ms)
+        self._start_frame_preview(suppress_save=True, target_ms=target_ms)
+
+    def load_video(
+        self,
+        file_path: str,
+        start_position_seconds: float = 0.0,
+        force_reload: bool = False,
+    ) -> None:
         """Charge une vidéo locale en lecture seule sans modifier le fichier source."""
         target = Path(file_path)
         if not target.is_file():
@@ -246,6 +290,8 @@ class VideoPlayerWidget(QWidget):
         self._position_slider.setRange(0, 0)
         self._update_time_label(0, 0)
         self._status_label.setText("Chargement de la vidéo en cours...")
+        seek_ms = max(0, int(start_position_seconds * 1000))
+        self._pending_initial_seek_ms = seek_ms if seek_ms >= 500 else 0
         self._pending_initial_preview = True
         QApplication.processEvents()
 
@@ -255,6 +301,7 @@ class VideoPlayerWidget(QWidget):
     def clear_video(self) -> None:
         """Réinitialise le lecteur lorsqu'aucune vidéo valide n'est chargée."""
         self._cancel_preview_state()
+        self._pending_initial_seek_ms = 0
         self._media_player.stop()
         self._media_player.setSource(QUrl())
         self._current_source_path = None
@@ -267,6 +314,20 @@ class VideoPlayerWidget(QWidget):
         self._update_time_label(0, 0)
         self._status_label.setText("")
         self._set_controls_enabled(False)
+
+    def is_playing(self) -> bool:
+        """Indique si la lecture est actuellement active."""
+        return self._media_player.playbackState() == QMediaPlayer.PlayingState
+
+    def can_save_position(self) -> bool:
+        """Indique si la position courante peut être sauvegardée sans écraser la reprise."""
+        return (
+            self._current_source_path is not None
+            and not self._has_error
+            and not self._pending_initial_preview
+            and not self._awaiting_preview_frame
+            and self._pending_initial_seek_ms == 0
+        )
 
     def toggle_play_pause(self) -> None:
         """Bascule entre lecture et pause si une vidéo est chargée."""
@@ -281,11 +342,13 @@ class VideoPlayerWidget(QWidget):
             self._media_player.play()
 
     def stop(self) -> None:
-        """Arrête la lecture et revient au début."""
+        """Arrête la lecture et remet la reprise à zéro."""
         self._cancel_preview_state()
+        self._pending_initial_seek_ms = 0
         self._media_player.stop()
         self._pause_canvas.clear_frame()
         self._video_stack.setCurrentWidget(self._pause_canvas)
+        self.playback_stopped.emit()
 
     def seek_to(self, seconds: float) -> None:
         """Positionne la lecture au temps demandé (en secondes)."""
@@ -296,7 +359,7 @@ class VideoPlayerWidget(QWidget):
             target_ms = min(target_ms, self._duration_ms)
         self._media_player.setPosition(target_ms)
         if self._media_player.playbackState() != QMediaPlayer.PlayingState:
-            self._start_frame_preview()
+            self._start_frame_preview(target_ms=target_ms)
 
     def step_seconds(self, delta_seconds: float) -> None:
         """Avance ou recule la lecture d'un décalage relatif en secondes."""
@@ -319,9 +382,10 @@ class VideoPlayerWidget(QWidget):
 
     def _on_slider_released(self) -> None:
         self._is_seeking = False
-        self._media_player.setPosition(self._position_slider.value())
+        target_ms = self._position_slider.value()
+        self._media_player.setPosition(target_ms)
         if self._media_player.playbackState() != QMediaPlayer.PlayingState:
-            self._start_frame_preview()
+            self._start_frame_preview(target_ms=target_ms)
 
     def _on_volume_changed(self, value: int) -> None:
         self._audio_output.setVolume(value / 100.0)
@@ -330,12 +394,25 @@ class VideoPlayerWidget(QWidget):
     def _on_video_frame_changed(self, frame: QVideoFrame) -> None:
         if not frame.isValid():
             return
-        self._last_valid_frame = frame
         if self._awaiting_preview_frame:
+            frame_ms = frame.startTime() / 1000.0 if frame.startTime() >= 0 else -1.0
+            if (
+                self._preview_target_ms >= 1000
+                and 0.0 <= frame_ms < 500.0
+                and self._stale_preview_skips < 5
+            ):
+                self._stale_preview_skips += 1
+                return
+            self._last_valid_frame = frame
             self._awaiting_preview_frame = False
+            self._preview_target_ms = 0
+            self._stale_preview_skips = 0
             self._preview_timeout.stop()
             QTimer.singleShot(0, self._complete_frame_preview)
-        elif self._media_player.playbackState() == QMediaPlayer.PausedState:
+            return
+
+        self._last_valid_frame = frame
+        if self._media_player.playbackState() == QMediaPlayer.PausedState:
             self._show_paused_frame()
 
     def _on_position_changed(self, position_ms: int) -> None:
@@ -349,6 +426,10 @@ class VideoPlayerWidget(QWidget):
         self._position_slider.setRange(0, duration_ms)
         self._update_time_label(self._media_player.position(), duration_ms)
 
+    def _on_seekable_changed(self, seekable: bool) -> None:
+        if seekable:
+            self._try_start_initial_preview()
+
     def _on_state_changed(self, state: QMediaPlayer.PlaybackState) -> None:
         if state == QMediaPlayer.PlayingState:
             self._play_pause_btn.setText("Pause")
@@ -357,6 +438,11 @@ class VideoPlayerWidget(QWidget):
         elif state == QMediaPlayer.PausedState:
             self._play_pause_btn.setText("Lire")
             self._show_paused_frame()
+            if not self._awaiting_preview_frame:
+                if self._suppress_pause_save:
+                    self._suppress_pause_save = False
+                else:
+                    self.playback_paused.emit(self.current_time_seconds())
         else:
             self._play_pause_btn.setText("Lire")
 
@@ -365,12 +451,11 @@ class VideoPlayerWidget(QWidget):
             self._status_label.setText("Chargement de la vidéo en cours...")
         elif status in (QMediaPlayer.LoadedMedia, QMediaPlayer.BufferedMedia):
             self._status_label.setText("Prêt (Espace : Lire/Pause)")
-            if self._pending_initial_preview:
-                self._pending_initial_preview = False
-                self._start_frame_preview()
+            self._try_start_initial_preview()
         elif status == QMediaPlayer.EndOfMedia:
             self._cancel_preview_state()
             self._status_label.setText("Fin de la vidéo")
+            self.playback_stopped.emit()
 
     def _on_media_error(self, error: QMediaPlayer.Error, error_string: str) -> None:
         self._cancel_preview_state()

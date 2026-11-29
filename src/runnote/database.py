@@ -12,16 +12,17 @@ SCHEMA_SQL = """
 PRAGMA foreign_keys = ON;
 
 CREATE TABLE IF NOT EXISTS runs (
-    id                INTEGER PRIMARY KEY AUTOINCREMENT,
-    original_filename TEXT NOT NULL,
-    file_path         TEXT NOT NULL UNIQUE,
-    virtual_alias     TEXT NOT NULL,
-    run_date          TEXT NOT NULL DEFAULT '',
-    category          TEXT NOT NULL DEFAULT '',
-    status            TEXT NOT NULL DEFAULT 'À analyser',
-    notes             TEXT NOT NULL DEFAULT '',
-    created_at        TEXT NOT NULL,
-    updated_at        TEXT NOT NULL
+    id                    INTEGER PRIMARY KEY AUTOINCREMENT,
+    original_filename     TEXT NOT NULL,
+    file_path             TEXT NOT NULL UNIQUE,
+    virtual_alias         TEXT NOT NULL,
+    run_date              TEXT NOT NULL DEFAULT '',
+    category              TEXT NOT NULL DEFAULT '',
+    status                TEXT NOT NULL DEFAULT 'À analyser',
+    notes                 TEXT NOT NULL DEFAULT '',
+    last_position_seconds REAL NOT NULL DEFAULT 0.0,
+    created_at            TEXT NOT NULL,
+    updated_at            TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS markers (
@@ -62,9 +63,17 @@ class SQLiteRepository:
             conn.close()
 
     def init_schema(self) -> None:
-        """Crée les tables runs et markers si elles n'existent pas encore."""
+        """Crée les tables runs et markers si besoin et applique les migrations légères."""
         with self._connect() as conn:
             conn.executescript(SCHEMA_SQL)
+            columns = {
+                row["name"]
+                for row in conn.execute("PRAGMA table_info(runs)").fetchall()
+            }
+            if "last_position_seconds" not in columns:
+                conn.execute(
+                    "ALTER TABLE runs ADD COLUMN last_position_seconds REAL NOT NULL DEFAULT 0.0"
+                )
 
     @staticmethod
     def _row_to_run(row: sqlite3.Row) -> VideoRun:
@@ -77,6 +86,7 @@ class SQLiteRepository:
             category=row["category"],
             status=row["status"],
             notes=row["notes"],
+            last_position_seconds=float(row["last_position_seconds"]),
             created_at=row["created_at"],
             updated_at=row["updated_at"],
         )
@@ -106,8 +116,9 @@ class SQLiteRepository:
                     """
                     INSERT INTO runs (
                         original_filename, file_path, virtual_alias,
-                        run_date, category, status, notes, created_at, updated_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        run_date, category, status, notes, last_position_seconds,
+                        created_at, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         run.original_filename,
@@ -117,6 +128,7 @@ class SQLiteRepository:
                         run.category,
                         run.status,
                         run.notes,
+                        max(0.0, float(run.last_position_seconds)),
                         created_at,
                         updated_at,
                     ),
@@ -157,6 +169,15 @@ class SQLiteRepository:
             conn.execute(
                 "UPDATE runs SET virtual_alias = ?, updated_at = ? WHERE id = ?",
                 (new_alias, now, run_id),
+            )
+
+    def update_run_position(self, run_id: int, position_seconds: float) -> None:
+        """Enregistre la dernière position de lecture (en secondes) pour reprendre plus tard."""
+        clamped = max(0.0, float(position_seconds))
+        with self._connect() as conn:
+            conn.execute(
+                "UPDATE runs SET last_position_seconds = ? WHERE id = ?",
+                (clamped, run_id),
             )
 
     def update_run_path(self, run_id: int, new_path: str, new_filename: str) -> None:
