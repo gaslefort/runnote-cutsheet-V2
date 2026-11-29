@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from enum import Enum
+import math
 from pathlib import Path
 from typing import Optional
 
@@ -20,6 +21,52 @@ def format_seconds(seconds: float) -> str:
     if hours > 0:
         return f"{hours:02d}:{minutes:02d}:{secs:02d}"
     return f"{minutes:02d}:{secs:02d}"
+
+
+def format_seconds_precise(seconds: float) -> str:
+    """Formate un temps en secondes en conservant les dixièmes s'ils existent."""
+    clamped = max(0.0, round(float(seconds), 2))
+    whole = int(clamped)
+    tenths = round((clamped - whole) * 10)
+    if tenths == 10:
+        whole += 1
+        tenths = 0
+    base = format_seconds(whole)
+    return f"{base}.{tenths}" if tenths > 0 else base
+
+
+def parse_timecode(raw: str) -> float:
+    """Convertit un timecode saisi (ex. '02:15', '01:02:15.5' ou '135.5') en secondes."""
+    cleaned = raw.strip().replace(",", ".")
+    if not cleaned:
+        raise ValueError("Le timecode ne peut pas être vide.")
+
+    if ":" not in cleaned:
+        try:
+            value = float(cleaned)
+        except ValueError as exc:
+            raise ValueError(f"Timecode invalide : « {raw} ».") from exc
+        if not math.isfinite(value) or value < 0:
+            raise ValueError("Le temps doit être un nombre positif ou nul.")
+        return round(value, 2)
+
+    parts = cleaned.split(":")
+    if len(parts) not in (2, 3):
+        raise ValueError("Format attendu : MM:SS, HH:MM:SS ou secondes (ex. 02:15).")
+
+    try:
+        secs = float(parts[-1])
+        mins = int(parts[-2])
+        hours = int(parts[0]) if len(parts) == 3 else 0
+    except ValueError as exc:
+        raise ValueError(f"Timecode invalide : « {raw} ».") from exc
+
+    if not math.isfinite(secs) or hours < 0 or mins < 0 or secs < 0 or secs >= 60:
+        raise ValueError("Les minutes et secondes doivent être positives (secondes < 60).")
+    if len(parts) == 3 and mins >= 60:
+        raise ValueError("En format HH:MM:SS, les minutes doivent être inférieures à 60.")
+
+    return round(hours * 3600 + mins * 60 + secs, 2)
 
 
 class MarkerType(str, Enum):

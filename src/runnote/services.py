@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Optional
 
 from .database import SQLiteRepository
-from .models import RunStatus, VideoRun
+from .models import Marker, MarkerType, RunStatus, VideoRun, format_seconds
 
 
 class RunService:
@@ -96,3 +96,93 @@ class RunService:
     def remove_from_library(self, run_id: int) -> None:
         """Retire l'entrée de la base SQLite sans jamais supprimer la vidéo du disque dur."""
         self.repo.delete_run(run_id)
+
+
+class MarkerService:
+    """Orchestre l'ajout, la modification, la suppression et le tri des marqueurs temporels."""
+
+    VALID_TYPES = tuple(item.value for item in MarkerType)
+
+    def __init__(self, repo: SQLiteRepository) -> None:
+        self.repo = repo
+
+    @classmethod
+    def _normalize_fields(
+        cls,
+        time_seconds: float,
+        marker_type: str,
+        label: str,
+        description: str,
+    ) -> tuple[float, str, str, str]:
+        clean_time = round(float(time_seconds), 2)
+        if clean_time < 0:
+            raise ValueError("Le temps d'un marqueur doit être positif ou nul.")
+
+        clean_type = marker_type.strip() or MarkerType.AUTRE.value
+        if clean_type not in cls.VALID_TYPES:
+            raise ValueError(
+                f"Type de marqueur invalide : {clean_type}. "
+                f"Valeurs attendues : {', '.join(cls.VALID_TYPES)}."
+            )
+
+        clean_label = label.strip()
+        if not clean_label:
+            raise ValueError("Le titre du marqueur ne peut pas être vide.")
+
+        return clean_time, clean_type, clean_label, description.strip()
+
+    def create_marker(
+        self,
+        run_id: int,
+        time_seconds: float,
+        marker_type: str,
+        label: str,
+        description: str = "",
+    ) -> Marker:
+        """Crée et persiste un marqueur temporel associé à une vidéo."""
+        if self.repo.get_run_by_id(run_id) is None:
+            raise LookupError(f"Impossible d'ajouter un marqueur : run {run_id} introuvable.")
+
+        clean_time, clean_type, clean_label, clean_desc = self._normalize_fields(
+            time_seconds, marker_type, label, description
+        )
+        marker = Marker(
+            run_id=run_id,
+            time_seconds=clean_time,
+            marker_type=clean_type,
+            label=clean_label,
+            description=clean_desc,
+        )
+        return self.repo.add_marker(marker)
+
+    def list_markers(
+        self, run_id: int, marker_type_filter: Optional[str] = None
+    ) -> list[Marker]:
+        """Retourne les marqueurs d'une run triés par temps, avec filtre optionnel."""
+        markers = self.repo.get_markers_for_run(run_id)
+        if marker_type_filter and marker_type_filter in self.VALID_TYPES:
+            return [m for m in markers if m.marker_type == marker_type_filter]
+        return markers
+
+    def edit_marker(self, marker: Marker) -> Marker:
+        """Valide et enregistre les modifications d'un marqueur existant."""
+        if marker.id is None:
+            raise ValueError("Identifiant de marqueur manquant.")
+        clean_time, clean_type, clean_label, clean_desc = self._normalize_fields(
+            marker.time_seconds, marker.marker_type, marker.label, marker.description
+        )
+        marker.time_seconds = clean_time
+        marker.marker_type = clean_type
+        marker.label = clean_label
+        marker.description = clean_desc
+        self.repo.update_marker(marker)
+        return marker
+
+    def remove_marker(self, marker_id: int) -> None:
+        """Supprime un marqueur temporel de SQLite."""
+        self.repo.delete_marker(marker_id)
+
+    @staticmethod
+    def format_timecode(seconds: float) -> str:
+        """Formate un temps en secondes en MM:SS ou HH:MM:SS."""
+        return format_seconds(seconds)
