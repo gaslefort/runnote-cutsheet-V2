@@ -3,22 +3,27 @@
 from pathlib import Path
 from typing import Optional
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor
+from PySide6.QtCore import QEvent, QObject, Qt
+from PySide6.QtGui import QCloseEvent, QColor
 from PySide6.QtWidgets import (
+    QAbstractSpinBox,
+    QApplication,
+    QFileDialog,
     QFrame,
     QHBoxLayout,
     QInputDialog,
     QLabel,
+    QLineEdit,
     QListWidget,
     QListWidgetItem,
     QMainWindow,
     QMessageBox,
+    QPlainTextEdit,
     QPushButton,
     QSplitter,
+    QTextEdit,
     QVBoxLayout,
     QWidget,
-    QFileDialog,
 )
 
 from ..models import VideoRun
@@ -107,6 +112,11 @@ QPushButton#WarningBtn {
 QPushButton#WarningBtn:hover {
     background-color: #B45309;
 }
+QSlider:focus {
+    border: 1px solid #60A5FA;
+    border-radius: 4px;
+    background-color: #1E293B;
+}
 """
 
 
@@ -126,6 +136,30 @@ class MainWindow(QMainWindow):
         self._build_ui()
         self._connect_signals()
         self.refresh_runs_list()
+
+        app = QApplication.instance()
+        if app is not None:
+            app.installEventFilter(self)
+
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
+        """Intercepte Espace pour Lire/Pause sauf lors de la saisie dans un champ texte."""
+        if event.type() == QEvent.KeyPress and event.key() == Qt.Key_Space:
+            if self.isActiveWindow() and not event.isAutoRepeat():
+                focus = QApplication.focusWidget()
+                if not isinstance(
+                    focus, (QLineEdit, QTextEdit, QPlainTextEdit, QAbstractSpinBox)
+                ):
+                    self._player_widget.toggle_play_pause()
+                    return True
+        return super().eventFilter(watched, event)
+
+    def closeEvent(self, event: QCloseEvent) -> None:
+        """Nettoie le filtre d'événements global et arrête le lecteur à la fermeture."""
+        app = QApplication.instance()
+        if app is not None:
+            app.removeEventFilter(self)
+        self._player_widget.clear_video()
+        super().closeEvent(event)
 
     def _build_ui(self) -> None:
         central = QWidget(self)
@@ -176,6 +210,15 @@ class MainWindow(QMainWindow):
         actions_row2.addWidget(self._remove_btn)
         layout.addLayout(actions_row2)
 
+        for btn in (
+            self._import_btn,
+            self._rename_btn,
+            self._relocate_btn,
+            self._refresh_btn,
+            self._remove_btn,
+        ):
+            btn.setFocusPolicy(Qt.NoFocus)
+
         self._set_run_actions_enabled(False)
         return panel
 
@@ -204,6 +247,7 @@ class MainWindow(QMainWindow):
         self._missing_text.setWordWrap(True)
         self._banner_relocate_btn = QPushButton("Relocaliser le fichier...", self._missing_banner)
         self._banner_relocate_btn.setObjectName("WarningBtn")
+        self._banner_relocate_btn.setFocusPolicy(Qt.NoFocus)
         banner_layout.addWidget(self._missing_text, stretch=1)
         banner_layout.addWidget(self._banner_relocate_btn)
         self._missing_banner.setVisible(False)
@@ -266,7 +310,7 @@ class MainWindow(QMainWindow):
         self._rename_btn.clicked.connect(self._on_rename_clicked)
         self._relocate_btn.clicked.connect(self._on_relocate_clicked)
         self._banner_relocate_btn.clicked.connect(self._on_relocate_clicked)
-        self._refresh_btn.clicked.connect(self.refresh_runs_list)
+        self._refresh_btn.clicked.connect(lambda: self.refresh_runs_list())
         self._remove_btn.clicked.connect(self._on_remove_clicked)
         self._runs_list.currentItemChanged.connect(self._on_run_selected)
         self._player_widget.playback_error.connect(self._on_playback_error)
@@ -275,7 +319,9 @@ class MainWindow(QMainWindow):
         for btn in (self._rename_btn, self._relocate_btn, self._remove_btn):
             btn.setEnabled(enabled)
 
-    def refresh_runs_list(self, select_run_id: Optional[int] = None) -> None:
+    def refresh_runs_list(
+        self, select_run_id: Optional[int] = None, force_reload: bool = False
+    ) -> None:
         """Recharge la liste depuis SQLite et vérifie l'existence de chaque fichier."""
         target_id = select_run_id or (self._current_run.id if self._current_run else None)
         runs = self.run_service.list_runs()
@@ -299,12 +345,12 @@ class MainWindow(QMainWindow):
             self._runs_list.blockSignals(True)
             self._runs_list.setCurrentRow(selected_row)
             self._runs_list.blockSignals(False)
-            self._load_selected_run(self._runs_by_id[target_id])
+            self._load_selected_run(self._runs_by_id[target_id], force_reload=force_reload)
         elif runs:
             self._runs_list.blockSignals(True)
             self._runs_list.setCurrentRow(0)
             self._runs_list.blockSignals(False)
-            self._load_selected_run(runs[0])
+            self._load_selected_run(runs[0], force_reload=force_reload)
         else:
             self._clear_selection()
 
@@ -332,7 +378,7 @@ class MainWindow(QMainWindow):
             return
         self._load_selected_run(run)
 
-    def _load_selected_run(self, run: VideoRun) -> None:
+    def _load_selected_run(self, run: VideoRun, force_reload: bool = False) -> None:
         self._current_run = run
         self._set_run_actions_enabled(True)
         available = self.run_service.verify_availability(run)
@@ -345,7 +391,7 @@ class MainWindow(QMainWindow):
 
         if available:
             self._missing_banner.setVisible(False)
-            self._player_widget.load_video(run.file_path)
+            self._player_widget.load_video(run.file_path, force_reload=force_reload)
         else:
             self._missing_banner.setVisible(True)
             self._player_widget.clear_video()
@@ -424,7 +470,7 @@ class MainWindow(QMainWindow):
             "Le nouveau chemin a été enregistré.\n"
             "L'alias virtuel, les marqueurs et les notes ont été conservés.",
         )
-        self.refresh_runs_list(select_run_id=updated.id)
+        self.refresh_runs_list(select_run_id=updated.id, force_reload=True)
 
     def _on_remove_clicked(self) -> None:
         if self._current_run is None or self._current_run.id is None:

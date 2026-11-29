@@ -1,11 +1,13 @@
 """Widget lecteur vidéo intégré basé sur PySide6.QtMultimedia (QMediaPlayer + FFmpeg)."""
 
 from pathlib import Path
+from typing import Optional
 
 from PySide6.QtCore import Qt, QUrl, Signal
 from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
 from PySide6.QtMultimediaWidgets import QVideoWidget
 from PySide6.QtWidgets import (
+    QApplication,
     QHBoxLayout,
     QLabel,
     QPushButton,
@@ -28,6 +30,8 @@ class VideoPlayerWidget(QWidget):
         super().__init__(parent)
         self._is_seeking = False
         self._duration_ms = 0
+        self._current_source_path: Optional[Path] = None
+        self._has_error = False
 
         self._audio_output = QAudioOutput(self)
         self._audio_output.setVolume(0.8)
@@ -56,6 +60,7 @@ class VideoPlayerWidget(QWidget):
         timeline_row = QHBoxLayout()
         self._position_slider = QSlider(Qt.Horizontal, self)
         self._position_slider.setRange(0, 0)
+        self._position_slider.setFocusPolicy(Qt.NoFocus)
         self._time_label = QLabel("00:00 / 00:00", self)
         self._time_label.setMinimumWidth(115)
         self._time_label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
@@ -71,18 +76,35 @@ class VideoPlayerWidget(QWidget):
         self._back_5s_btn = QPushButton("-5 s", self)
         self._fwd_5s_btn = QPushButton("+5 s", self)
 
-        volume_label = QLabel("Volume", self)
+        # Empêche la touche Espace d'activer un bouton de commande par erreur
+        for btn in (self._play_pause_btn, self._stop_btn, self._back_5s_btn, self._fwd_5s_btn):
+            btn.setFocusPolicy(Qt.NoFocus)
+
+        self._status_label = QLabel("", self)
+        self._status_label.setObjectName("MutedText")
+
+        self._volume_label = QLabel("Volume : 80 %", self)
+        self._volume_label.setMinimumWidth(92)
+        self._volume_label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+
         self._volume_slider = QSlider(Qt.Horizontal, self)
         self._volume_slider.setRange(0, 100)
+        self._volume_slider.setSingleStep(1)
+        self._volume_slider.setPageStep(5)
         self._volume_slider.setValue(80)
-        self._volume_slider.setMaximumWidth(110)
+        self._volume_slider.setMaximumWidth(120)
+        self._volume_slider.setFocusPolicy(Qt.StrongFocus)
+        self._volume_slider.setToolTip(
+            "Volume audio (cliquez sur la barre puis flèches gauche/droite : ±1 %)"
+        )
 
         controls_row.addWidget(self._play_pause_btn)
         controls_row.addWidget(self._stop_btn)
         controls_row.addWidget(self._back_5s_btn)
         controls_row.addWidget(self._fwd_5s_btn)
-        controls_row.addStretch(1)
-        controls_row.addWidget(volume_label)
+        controls_row.addSpacing(8)
+        controls_row.addWidget(self._status_label, stretch=1)
+        controls_row.addWidget(self._volume_label)
         controls_row.addWidget(self._volume_slider)
         layout.addLayout(controls_row)
 
@@ -100,6 +122,7 @@ class VideoPlayerWidget(QWidget):
         self._media_player.positionChanged.connect(self._on_position_changed)
         self._media_player.durationChanged.connect(self._on_duration_changed)
         self._media_player.playbackStateChanged.connect(self._on_state_changed)
+        self._media_player.mediaStatusChanged.connect(self._on_media_status_changed)
         self._media_player.errorOccurred.connect(self._on_media_error)
 
     def _set_controls_enabled(self, enabled: bool) -> None:
@@ -112,7 +135,7 @@ class VideoPlayerWidget(QWidget):
         ):
             widget.setEnabled(enabled)
 
-    def load_video(self, file_path: str) -> None:
+    def load_video(self, file_path: str, force_reload: bool = False) -> None:
         """Charge une vidéo locale en lecture seule sans modifier le fichier source."""
         target = Path(file_path)
         if not target.is_file():
@@ -120,24 +143,38 @@ class VideoPlayerWidget(QWidget):
             self.playback_error.emit(f"Fichier introuvable sur le disque : {file_path}")
             return
 
+        resolved = target.resolve()
+        if not force_reload and not self._has_error and self._current_source_path == resolved:
+            return
+
         self._media_player.stop()
+        self._current_source_path = resolved
+        self._has_error = False
         self._duration_ms = 0
         self._position_slider.setRange(0, 0)
         self._update_time_label(0, 0)
-        self._media_player.setSource(QUrl.fromLocalFile(str(target.resolve())))
+        self._status_label.setText("Chargement de la vidéo en cours...")
+        QApplication.processEvents()
+
+        self._media_player.setSource(QUrl.fromLocalFile(str(resolved)))
         self._set_controls_enabled(True)
 
     def clear_video(self) -> None:
         """Réinitialise le lecteur lorsqu'aucune vidéo valide n'est chargée."""
         self._media_player.stop()
         self._media_player.setSource(QUrl())
+        self._current_source_path = None
+        self._has_error = False
         self._duration_ms = 0
         self._position_slider.setRange(0, 0)
         self._update_time_label(0, 0)
+        self._status_label.setText("")
         self._set_controls_enabled(False)
 
     def toggle_play_pause(self) -> None:
-        """Bascule entre lecture et pause."""
+        """Bascule entre lecture et pause si une vidéo est chargée."""
+        if self._current_source_path is None or self._has_error:
+            return
         if self._media_player.playbackState() == QMediaPlayer.PlayingState:
             self._media_player.pause()
         else:
@@ -179,6 +216,7 @@ class VideoPlayerWidget(QWidget):
 
     def _on_volume_changed(self, value: int) -> None:
         self._audio_output.setVolume(value / 100.0)
+        self._volume_label.setText(f"Volume : {value} %")
 
     def _on_position_changed(self, position_ms: int) -> None:
         if not self._is_seeking:
@@ -197,7 +235,17 @@ class VideoPlayerWidget(QWidget):
         else:
             self._play_pause_btn.setText("Lire")
 
+    def _on_media_status_changed(self, status: QMediaPlayer.MediaStatus) -> None:
+        if status in (QMediaPlayer.LoadingMedia, QMediaPlayer.BufferingMedia):
+            self._status_label.setText("Chargement de la vidéo en cours...")
+        elif status in (QMediaPlayer.LoadedMedia, QMediaPlayer.BufferedMedia):
+            self._status_label.setText("Prêt (Espace : Lire/Pause)")
+        elif status == QMediaPlayer.EndOfMedia:
+            self._status_label.setText("Fin de la vidéo")
+
     def _on_media_error(self, error: QMediaPlayer.Error, error_string: str) -> None:
+        self._has_error = True
+        self._status_label.setText("Erreur de lecture")
         detail = error_string.strip() or str(error)
         self._set_controls_enabled(False)
         self.playback_error.emit(
