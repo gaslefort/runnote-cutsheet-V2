@@ -1,11 +1,20 @@
 """Services métier de RunNote & CutSheet (V2) : gestion des runs et des vidéos locales."""
 
 from datetime import datetime
+import json
 from pathlib import Path
 from typing import Optional
 
 from .database import SQLiteRepository
-from .models import Marker, MarkerType, RunStatus, VideoRun, format_seconds
+from .models import (
+    Marker,
+    MarkerType,
+    RunStatus,
+    VideoRun,
+    current_iso_timestamp,
+    format_seconds,
+    format_seconds_precise,
+)
 
 
 class RunService:
@@ -92,6 +101,34 @@ class RunService:
         clamped = max(0.0, round(float(position_seconds), 2))
         self.repo.update_run_position(run_id, clamped)
         return clamped
+
+    def save_run_summary(
+        self,
+        run_id: int,
+        run_date: str,
+        category: str,
+        run_time: str,
+        status: str,
+        notes: str,
+    ) -> VideoRun:
+        """Enregistre la fiche d'analyse d'une run dans SQLite."""
+        run = self.repo.get_run_by_id(run_id)
+        if run is None:
+            raise LookupError(f"Run introuvable (id={run_id}).")
+
+        valid_statuses = {item.value for item in RunStatus}
+        clean_status = status.strip() or RunStatus.A_ANALYSER.value
+        if clean_status not in valid_statuses:
+            raise ValueError(f"Statut invalide : {clean_status}")
+
+        run.run_date = run_date.strip()
+        run.category = category.strip()
+        run.run_time = run_time.strip()
+        run.status = clean_status
+        run.notes = notes.rstrip()
+        self.repo.update_run_summary(run)
+        run.check_file_exists()
+        return run
 
     def remove_from_library(self, run_id: int) -> None:
         """Retire l'entrée de la base SQLite sans jamais supprimer la vidéo du disque dur."""
@@ -186,3 +223,114 @@ class MarkerService:
     def format_timecode(seconds: float) -> str:
         """Formate un temps en secondes en MM:SS ou HH:MM:SS."""
         return format_seconds(seconds)
+
+
+class ExportBackupService:
+    """Gère l'export lisible (JSON / Markdown) d'une run et la sauvegarde SQLite."""
+
+    def __init__(self, repo: SQLiteRepository) -> None:
+        self.repo = repo
+
+    def _load_run_and_markers(self, run_id: int) -> tuple[VideoRun, list[Marker]]:
+        run = self.repo.get_run_by_id(run_id)
+        if run is None:
+            raise LookupError(f"Export impossible : run {run_id} introuvable.")
+        run.check_file_exists()
+        markers = self.repo.get_markers_for_run(run_id)
+        return run, markers
+
+    @staticmethod
+    def _escape_md_cell(value: str) -> str:
+        return value.replace("|", "\\|").replace("\r\n", "<br>").replace("\n", "<br>")
+
+    def export_json(self, run_id: int, output_path: Path | str) -> Path:
+        """Exporte une run et ses marqueurs dans un fichier JSON structuré (UTF-8)."""
+        run, markers = self._load_run_and_markers(run_id)
+        payload = {
+            "application": "RunNote & CutSheet V2",
+            "exported_at": current_iso_timestamp(),
+            "run": {
+                "id": run.id,
+                "virtual_alias": run.display_title(),
+                "original_filename": run.original_filename,
+                "file_path": run.file_path,
+                "file_available": run.is_available,
+                "run_date": run.run_date,
+                "category": run.category,
+                "run_time": run.run_time,
+                "status": run.status,
+                "last_position_seconds": run.last_position_seconds,
+                "last_position_formatted": run.formatted_last_position(),
+                "notes": run.notes,
+                "created_at": run.created_at,
+                "updated_at": run.updated_at,
+            },
+            "markers": [
+                {
+                    "id": marker.id,
+                    "time_seconds": marker.time_seconds,
+                    "timecode": format_seconds_precise(marker.time_seconds),
+                    "marker_type": marker.marker_type,
+                    "label": marker.label,
+                    "description": marker.description,
+                    "created_at": marker.created_at,
+                }
+                for marker in markers
+            ],
+        }
+        dest = Path(output_path).expanduser().resolve()
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+        return dest
+
+    def export_markdown(self, run_id: int, output_path: Path | str) -> Path:
+        """Exporte la fiche de synthèse et les marqueurs d'une run en Markdown lisible."""
+        run, markers = self._load_run_and_markers(run_id)
+        lines = [
+            f"# {run.display_title()}",
+            "",
+            "## Fiche de la run",
+            f"- **Date** : {run.run_date or '—'}",
+            f"- **Catégorie / Mode** : {run.category or '—'}",
+            f"- **Temps / Résultat** : {run.run_time or '—'}",
+            f"- **Statut** : {run.status}",
+            f"- **Fichier vidéo d'origine** : `{run.original_filename}`",
+            f"- **Chemin local** : `{run.file_path}`",
+            f"- **Disponibilité disque** : {'Disponible' if run.is_available else 'Introuvable'}",
+            f"- **Dernière position lue** : {run.formatted_last_position()}",
+            "",
+            "## Notes de synthèse",
+            run.notes.strip() if run.notes.strip() else "_Aucune note enregistrée._",
+            "",
+            f"## Marqueurs temporels ({len(markers)})",
+        ]
+
+        if not markers:
+            lines.append("_Aucun marqueur enregistré pour cette run._")
+        else:
+            lines.extend(
+                [
+                    "| Timecode | Type | Titre | Description |",
+                    "| :--- | :--- | :--- | :--- |",
+                ]
+            )
+            for marker in markers:
+                tc = format_seconds_precise(marker.time_seconds)
+                mtype = self._escape_md_cell(marker.marker_type)
+                label = self._escape_md_cell(marker.label)
+                desc = self._escape_md_cell(marker.description) if marker.description else "—"
+                lines.append(f"| `{tc}` | {mtype} | {label} | {desc} |")
+
+        lines.append("")
+        dest = Path(output_path).expanduser().resolve()
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text("\n".join(lines), encoding="utf-8")
+        return dest
+
+    def backup_database(self, dest_path: Path | str) -> Path:
+        """Crée une copie de sauvegarde saine de la base SQLite locale."""
+        return self.repo.backup_to(dest_path)
+
+    def restore_database(self, src_path: Path | str) -> None:
+        """Restaure une sauvegarde SQLite préalablement validée."""
+        self.repo.restore_from(src_path)
