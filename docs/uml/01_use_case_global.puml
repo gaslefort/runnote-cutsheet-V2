@@ -1,0 +1,39 @@
+@startuml
+title Diagramme de cas d'utilisation global - RunNote & CutSheet (V2)
+
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam usecase {
+    BackgroundColor #F3F6FA
+    BorderColor #1B3A5F
+    FontColor #1B3A5F
+}
+skinparam actor {
+    BorderColor #1B3A5F
+    BackgroundColor #FFFFFF
+}
+
+actor "Utilisateur local" as User
+actor "Système de fichiers\n& Moteur multimédia" as Sys
+
+rectangle "RunNote & CutSheet (V2 - Application locale)" {
+    usecase "UC1 : Gérer la bibliothèque\n(importer, alias virtuel,\nrelocaliser, retirer)" as UC1
+    usecase "UC2 : Lire et piloter\nune vidéo locale" as UC2
+    usecase "UC3 : Gérer et consulter\nles marqueurs temporels" as UC3
+    usecase "UC4 : Éditer la fiche de run\n(statut, catégorie, notes)" as UC4
+    usecase "UC5 : Exporter (JSON / Markdown)\net sauvegarder / restaurer SQLite" as UC5
+}
+
+User -- UC1
+User -- UC2
+User -- UC3
+User -- UC4
+User -- UC5
+
+UC1 -- Sys : vérifie chemin\nsans modifier
+UC2 -- Sys : lit flux vidéo\n(lecture seule)
+UC5 -- Sys : écrit exports\net copie .db
+
+@enduml

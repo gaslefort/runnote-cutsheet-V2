@@ -1,0 +1,72 @@
+@startuml
+title Diagramme de séquence 2 : Ajout de marqueur, navigation temporelle et export
+
+autonumber
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+
+actor "Utilisateur\nlocal" as User
+participant "MainWindow\n(PySide6)" as UI
+participant "VideoPlayerWidget\n(QMediaPlayer)" as Player
+participant "MarkerService\n(Python)" as MSvc
+participant "ExportBackupService\n(Python)" as ESvc
+participant "SQLiteRepository\n(DAO)" as Repo
+database "runnote.db\n(SQLite)" as DB
+
+== Partie A : Ajout d'un marqueur temporel pendant la lecture ==
+User -> UI : Cliquer "Ajouter un marqueur" (pendant la lecture)
+activate UI
+UI -> Player : current_time_seconds()
+activate Player
+Player --> UI : t = 142.35 s (00:02:22)
+deactivate Player
+UI -> User : Ouvrir / valider formulaire\n(type="Split", label, description)
+User --> UI : Confirmer saisie
+UI -> MSvc : create_marker(run_id, time_seconds=142.35, type="Split", label, desc)
+activate MSvc
+MSvc -> Repo : add_marker(marker)
+activate Repo
+Repo -> DB : INSERT INTO markers (...)
+DB --> Repo : marker_id
+Repo --> MSvc : Marker
+deactivate Repo
+MSvc -> Repo : get_markers_for_run(run_id)
+activate Repo
+Repo -> DB : SELECT * FROM markers WHERE run_id = ?\nORDER BY time_seconds ASC
+DB --> Repo : Liste triée
+Repo --> MSvc : List[Marker]
+deactivate Repo
+MSvc --> UI : Liste triée des marqueurs
+deactivate MSvc
+UI --> User : Actualise la liste des marqueurs
+deactivate UI
+
+== Partie B : Navigation instantanée au clic sur un marqueur ==
+User -> UI : Cliquer sur un marqueur (time_seconds = 142.35)
+activate UI
+UI -> Player : seek_to(142.35)
+activate Player
+Player -> Player : QMediaPlayer.setPosition(142350)
+Player --> UI : positionChanged(142350)
+deactivate Player
+UI --> User : Lecture vidéo positionnée exactement à 00:02:22
+deactivate UI
+
+== Partie C : Export de la run et des marqueurs en JSON ou Markdown ==
+User -> UI : Cliquer "Exporter (JSON / Markdown)" et choisir destination
+activate UI
+UI -> ESvc : export_run(run_id, output_path, fmt)
+activate ESvc
+ESvc -> Repo : get_run_by_id(run_id) + get_markers_for_run(run_id)
+activate Repo
+Repo -> DB : SELECT run & markers
+DB --> Repo : Données complètes
+Repo --> ESvc : VideoRun, List[Marker]
+deactivate Repo
+ESvc -> ESvc : Formater JSON ou Markdown lisible\n& écrire fichier sur disque
+ESvc --> UI : Chemin du fichier exporté
+deactivate ESvc
+UI --> User : Confirmation "Export réussi"
+deactivate UI
+
+@enduml

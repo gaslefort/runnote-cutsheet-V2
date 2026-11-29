@@ -1,0 +1,85 @@
+@startuml
+title Diagramme de séquence 1 : Import, ouverture de run et relocalisation sans perte
+
+autonumber
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+
+actor "Utilisateur\nlocal" as User
+participant "MainWindow\n(PySide6)" as UI
+participant "VideoPlayerWidget\n(QMediaPlayer)" as Player
+participant "RunService\n(Python)" as Svc
+participant "SQLiteRepository\n(DAO)" as Repo
+database "runnote.db\n(SQLite)" as DB
+collections "Disque local\n(Lecture seule)" as Disk
+
+== Partie A : Import d'une vidéo locale et renommage virtuel ==
+User -> UI : Cliquer "Importer vidéo" et choisir fichier
+activate UI
+UI -> User : Demander alias virtuel (ex. "PB 12")
+User --> UI : Saisir alias "PB 12"
+UI -> Svc : import_video(file_path, virtual_alias)
+activate Svc
+Svc -> Disk : Path(file_path).is_file()
+Disk --> Svc : True (fichier lisible, jamais modifié)
+Svc -> Repo : create_run(original_filename, file_path, virtual_alias)
+activate Repo
+Repo -> DB : INSERT INTO runs (...)
+DB --> Repo : run_id
+Repo --> Svc : VideoRun
+deactivate Repo
+Svc --> UI : VideoRun créée
+deactivate Svc
+UI -> Player : load_video(file_path)
+activate Player
+Player -> Disk : Ouvrir flux en lecture seule
+Player --> UI : Prêt pour lecture
+deactivate Player
+UI --> User : Affiche "PB 12" dans la bibliothèque
+deactivate UI
+
+== Partie B : Ouverture d'une run et gestion d'un fichier déplacé ==
+User -> UI : Sélectionner la run "PB 12"
+activate UI
+UI -> Svc : verify_availability(run)
+activate Svc
+Svc -> Disk : Path(run.file_path).is_file()
+Disk --> Svc : exists (bool)
+Svc --> UI : disponible (True / False)
+deactivate Svc
+
+alt disponible == True (fichier présent sur le disque)
+    UI -> Player : load_video(run.file_path)
+    activate Player
+    Player -> Disk : Charger média en lecture seule
+    alt Codec / conteneur supporté
+        Player --> UI : mediaStatus = LoadedMedia
+        UI --> User : Lecture prête (marqueurs & fiche chargés)
+    else Erreur de décodage / codec
+        Player --> UI : errorOccurred(message)
+        UI --> User : Affiche message d'erreur clair (sans plantage)
+    end
+    deactivate Player
+else disponible == False (fichier déplacé, renommé ou supprimé)
+    UI --> User : Affiche alerte "Fichier introuvable"\n(marqueurs et notes restent visibles)\n+ Bouton "Relocaliser"
+    opt Utilisateur choisit de relocaliser le fichier
+        User -> UI : Cliquer "Relocaliser" et choisir nouvel emplacement
+        UI -> Svc : relocate_video(run_id, new_file_path)
+        activate Svc
+        Svc -> Disk : Path(new_file_path).is_file()
+        Disk --> Svc : True
+        Svc -> Repo : update_run_path(run_id, new_file_path, new_filename)
+        activate Repo
+        Repo -> DB : UPDATE runs SET file_path = ?, original_filename = ?\nWHERE id = ?
+        DB --> Repo : OK (alias et markers conservés)
+        Repo --> Svc : VideoRun mise à jour
+        deactivate Repo
+        Svc --> UI : disponible = True
+        deactivate Svc
+        UI -> Player : load_video(new_file_path)
+        UI --> User : Vidéo rechargée avec tous ses marqueurs
+    end
+end
+deactivate UI
+
+@enduml

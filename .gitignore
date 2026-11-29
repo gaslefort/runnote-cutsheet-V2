@@ -1,0 +1,21 @@
+# Environnement virtuel Python
+.venv/
+venv/
+env/
+
+# Fichiers compiles Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Base de donnees locale personnelle et exports locaux
+data/
+*.db
+exports/
+
+# Fichiers systeme / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

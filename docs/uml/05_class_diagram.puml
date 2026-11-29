@@ -1,0 +1,159 @@
+@startuml
+title Diagramme de classes (adapté au stockage SQLite) - RunNote & CutSheet (V2)
+
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam class {
+    BackgroundColor #FFFFFF
+    BorderColor #1B3A5F
+    HeaderBackgroundColor #F3F6FA
+}
+
+package "Modèle métier (Entités persistées)" {
+
+    enum MarkerType {
+        SPLIT
+        RESET
+        CLIP
+        EFFET
+        AUTRE
+    }
+
+    enum RunStatus {
+        PB
+        RESET
+        A_ANALYSER
+        TERMINEE
+    }
+
+    class VideoRun <<Entity>> {
+        - id : int {PK}
+        - original_filename : str
+        - file_path : str {UNIQUE}
+        - virtual_alias : str
+        - run_date : str
+        - category : str
+        - status : RunStatus
+        - notes : str
+        - created_at : str
+        - updated_at : str
+        - is_available : bool
+        + display_title() : str
+        + check_file_exists() : bool
+    }
+
+    class Marker <<Entity>> {
+        - id : int {PK}
+        - run_id : int {FK -> VideoRun.id}
+        - time_seconds : float
+        - marker_type : MarkerType
+        - label : str
+        - description : str
+        - created_at : str
+        + formatted_timecode() : str
+    }
+}
+
+package "Accès aux données (DAO / SQLite)" {
+    class SQLiteRepository <<Repository>> {
+        - db_path : Path
+        + init_schema() : void
+        + create_run(run : VideoRun) : VideoRun
+        + get_all_runs() : List<VideoRun>
+        + get_run_by_id(run_id : int) : VideoRun
+        + update_run_alias(run_id : int, alias : str) : void
+        + update_run_path(run_id : int, new_path : str, new_filename : str) : void
+        + update_run_summary(run : VideoRun) : void
+        + delete_run(run_id : int) : void
+        + add_marker(marker : Marker) : Marker
+        + get_markers_for_run(run_id : int) : List<Marker>
+        + update_marker(marker : Marker) : void
+        + delete_marker(marker_id : int) : void
+        + backup_to(dest_path : Path) : void
+        + restore_from(src_path : Path) : void
+    }
+}
+
+package "Logique métier (Services)" {
+    class RunService <<Service>> {
+        - repo : SQLiteRepository
+        + import_video(file_path : str, alias : str) : VideoRun
+        + list_runs() : List<VideoRun>
+        + verify_availability(run : VideoRun) : bool
+        + rename_virtually(run_id : int, new_alias : str) : void
+        + relocate_video(run_id : int, new_path : str) : VideoRun
+        + save_run_summary(run : VideoRun) : void
+        + remove_from_library(run_id : int) : void
+    }
+
+    class MarkerService <<Service>> {
+        - repo : SQLiteRepository
+        + create_marker(run_id : int, time_s : float, m_type : MarkerType, label : str, desc : str) : Marker
+        + list_markers(run_id : int) : List<Marker>
+        + edit_marker(marker : Marker) : void
+        + remove_marker(marker_id : int) : void
+        + format_timecode(seconds : float) : str
+    }
+
+    class ExportBackupService <<Service>> {
+        - repo : SQLiteRepository
+        + export_json(run_id : int, output_path : Path) : Path
+        + export_markdown(run_id : int, output_path : Path) : Path
+        + backup_database(dest_path : Path) : Path
+        + restore_database(src_path : Path) : void
+    }
+}
+
+package "Présentation (UI PySide6)" {
+    class MainWindow <<UI>> {
+        - run_service : RunService
+        - marker_service : MarkerService
+        - export_service : ExportBackupService
+        - player_widget : VideoPlayerWidget
+        + on_import_clicked() : void
+        + on_relocate_clicked() : void
+        + on_add_marker_clicked() : void
+        + on_marker_clicked(marker : Marker) : void
+        + on_export_clicked() : void
+    }
+
+    class VideoPlayerWidget <<UI>> {
+        - media_player : QMediaPlayer
+        - audio_output : QAudioOutput
+        - video_widget : QVideoWidget
+        + load_video(file_path : str) : void
+        + toggle_play_pause() : void
+        + seek_to(seconds : float) : void
+        + current_time_seconds() : float
+    }
+}
+
+' Relations UML
+VideoRun "1" *-- "0..*" Marker : possède (ON DELETE CASCADE) >
+VideoRun --> RunStatus
+Marker --> MarkerType
+
+RunService --> SQLiteRepository : persiste via >
+MarkerService --> SQLiteRepository : persiste via >
+ExportBackupService --> SQLiteRepository : lit / sauvegarde >
+
+RunService ..> VideoRun : manipule
+MarkerService ..> Marker : manipule
+ExportBackupService ..> VideoRun : exporte
+ExportBackupService ..> Marker : exporte
+
+MainWindow *-- "1" VideoPlayerWidget : intègre >
+MainWindow --> RunService
+MainWindow --> MarkerService
+MainWindow --> ExportBackupService
+
+note bottom of SQLiteRepository
+  Base SQLite locale (runnote.db) :
+  - Table runs (1 ligne = 1 vidéo référencée par file_path)
+  - Table markers (FK run_id -> runs.id ON DELETE CASCADE)
+  Les fichiers vidéo (.mp4, .mkv, .mov...) ne sont
+  JAMAIS stockés en base ni modifiés sur le disque.
+end note
+
+@enduml

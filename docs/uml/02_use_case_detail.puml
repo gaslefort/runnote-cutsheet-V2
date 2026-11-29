@@ -1,0 +1,75 @@
+@startuml
+title Diagramme de cas d'utilisation détaillé - RunNote & CutSheet (V2)
+
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam usecase {
+    BackgroundColor #F3F6FA
+    BorderColor #1B3A5F
+    FontColor #1B3A5F
+}
+skinparam actor {
+    BorderColor #1B3A5F
+    BackgroundColor #FFFFFF
+}
+
+actor "Utilisateur local" as User
+
+rectangle "RunNote & CutSheet (V2) - Détail des cas d'utilisation" {
+
+    package "Bibliothèque & Vidéos locales" {
+        usecase "Importer une vidéo locale" as UC_Imp
+        usecase "Attribuer / modifier\nun alias virtuel" as UC_Alias
+        usecase "Ouvrir / lire une vidéo" as UC_Play
+        usecase "Vérifier existence\ndu fichier sur disque" as UC_Check
+        usecase "Relocaliser un fichier\ndéplacé ou manquant" as UC_Reloc
+        usecase "Afficher erreur de\nlecture / codec" as UC_Err
+        usecase "Retirer de la bibliothèque\n(sans supprimer du disque)" as UC_DelRun
+    }
+
+    package "Marqueurs temporels" {
+        usecase "Ajouter un marqueur\n(Split, Reset, Clip, Effet)" as UC_AddM
+        usecase "Capturer timecode\ncourant du lecteur" as UC_Time
+        usecase "Modifier / supprimer\nun marqueur" as UC_EditM
+        usecase "Cliquer sur un marqueur\npour sauter à l'instant t" as UC_Jump
+        usecase "Positionner le lecteur\nà l'instant t (seek)" as UC_Seek
+    }
+
+    package "Synthèse, Export & Sauvegarde" {
+        usecase "Éditer la fiche de run\n(date, catégorie, statut, notes)" as UC_Sheet
+        usecase "Exporter la run\n(JSON ou Markdown)" as UC_Exp
+        usecase "Sauvegarder / restaurer\nla base SQLite (.db)" as UC_Bak
+        usecase "Persister / lire\ndans SQLite" as UC_SQL
+    }
+}
+
+' Liens Acteur -> Cas principaux
+User -- UC_Imp
+User -- UC_Alias
+User -- UC_Play
+User -- UC_DelRun
+User -- UC_AddM
+User -- UC_EditM
+User -- UC_Jump
+User -- UC_Sheet
+User -- UC_Exp
+User -- UC_Bak
+
+' Relations <<include>> (A ..> B : A inclut obligatoirement B)
+UC_Imp ..> UC_SQL : <<include>>
+UC_Alias ..> UC_SQL : <<include>>
+UC_Play ..> UC_Check : <<include>>
+UC_AddM ..> UC_Time : <<include>>
+UC_AddM ..> UC_SQL : <<include>>
+UC_EditM ..> UC_SQL : <<include>>
+UC_Jump ..> UC_Seek : <<include>>
+UC_Sheet ..> UC_SQL : <<include>>
+UC_Exp ..> UC_SQL : <<include>>
+
+' Relations <<extend>> (Extension ..> Base : Extension se déclenche conditionnellement depuis Base)
+UC_Reloc ..> UC_Play : <<extend>>\n[fichier introuvable]
+UC_Err ..> UC_Play : <<extend>>\n[codec / fichier invalide]
+
+@enduml

@@ -1,0 +1,2 @@
+# Dependance interface graphique et moteur video FFmpeg integre (Choix A)
+PySide6-Addons>=6.6.0

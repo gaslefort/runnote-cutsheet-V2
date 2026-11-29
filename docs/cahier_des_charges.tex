@@ -1,0 +1,521 @@
+\documentclass[12pt,a4paper]{article}
+
+% ==============================================================================
+% ENCODAGE, LANGUE ET MISE EN PAGE
+% ==============================================================================
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{geometry}
+\geometry{top=2.2cm, bottom=2.2cm, left=2.2cm, right=2.2cm}
+
+% ==============================================================================
+% COULEURS, TABLEAUX, GRAPHISMES ET LIENS
+% ==============================================================================
+\usepackage{xcolor}
+\definecolor{primary}{RGB}{27, 58, 95}      % Bleu academique ISI
+\definecolor{secondary}{RGB}{52, 108, 158}  % Bleu intermediaire
+\definecolor{accent}{RGB}{214, 104, 34}     % Orange jalon / alerte
+\definecolor{softbg}{RGB}{243, 246, 250}    % Fond gris-bleu leger
+\definecolor{muted}{RGB}{100, 110, 125}     % Texte secondaire
+
+\usepackage{graphicx}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{float}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{tikz}
+\usetikzlibrary{babel, shapes.geometric, arrows.meta, positioning, fit, backgrounds, calc}
+\usepackage{pgfgantt}
+
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=primary,
+    urlcolor=secondary,
+    pdftitle={Cahier des charges - RunNote et CutSheet V2},
+    pdfauthor={Etudiant L2 Informatique - ISI Tunis}
+}
+
+% ==============================================================================
+% METADONNEES DU PROJET (MODIFIE UNIQUEMENT CES LIGNES SI BESOIN)
+% ==============================================================================
+\newcommand{\projectname}{RunNote \& CutSheet (V2)}
+\newcommand{\projectsub}{Application locale d'analyse de runs et de marqueurs vid\'eo}
+\newcommand{\institution}{Institut Sup\'erieur d'Informatique de Tunis (ISI Tunis)}
+\newcommand{\programlevel}{Licence 2 Informatique}
+\newcommand{\studentname}{[\`A compl\'eter : Ton Nom et Pr\'enom]}
+\newcommand{\studentgroup}{[\`A compl\'eter : Ton Groupe / Section]}
+\newcommand{\supervisorname}{[\`A compl\'eter : Nom de l'enseignant(e)]}
+\newcommand{\academicyear}{2026--2027}
+\newcommand{\startdate}{29 novembre 2026}
+\newcommand{\duedate}{11 d\'ecembre 2026}
+
+% ==============================================================================
+% STYLE DES EN-TETES ET DES TITRES
+% ==============================================================================
+\setlength{\headheight}{15pt}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{muted}\projectname}
+\fancyhead[R]{\small\color{muted}ISI Tunis --- \programlevel}
+\fancyfoot[C]{\small\color{muted}Page \thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\titleformat{\section}
+  {\Large\bfseries\color{primary}}
+  {\thesection.}{0.6em}{}[\vspace{0.2em}\titlerule]
+\titleformat{\subsection}
+  {\large\bfseries\color{secondary}}
+  {\thesubsection.}{0.5em}{}
+
+\setlist[itemize]{itemsep=0.25em, topsep=0.3em}
+\setlist[enumerate]{itemsep=0.25em, topsep=0.3em}
+
+% ==============================================================================
+% DEBUT DU DOCUMENT
+% ==============================================================================
+\begin{document}
+
+% --- PAGE DE GARDE ---
+\begin{titlepage}
+    \centering
+    \vspace*{0.8cm}
+    {\large\bfseries\color{primary} \institution \par}
+    \vspace{0.3cm}
+    {\normalsize\color{muted} \programlevel\ --- Ann\'ee universitaire \academicyear \par}
+
+    \vspace{2.2cm}
+    {\color{secondary}\rule{\textwidth}{1.5pt}}
+    \vspace{0.8cm}
+
+    {\Huge\bfseries\color{primary} CAHIER DES CHARGES \par}
+    \vspace{0.5cm}
+    {\LARGE\bfseries \projectname \par}
+    \vspace{0.3cm}
+    {\large\itshape\color{muted} \projectsub \par}
+
+    \vspace{0.8cm}
+    {\color{secondary}\rule{\textwidth}{1.5pt}}
+
+    \vspace{2.0cm}
+    \begin{tabularx}{0.88\textwidth}{>{\bfseries\color{primary}}l X}
+        \toprule
+        \'Etudiant & \studentname \\
+        Groupe / Parcours & \studentgroup \\
+        Encadrant(e) & \supervisorname \\
+        Nature du livrable & Cahier des charges fonctionnel et technique (V2) \\
+        Date de r\'edaction & \startdate \\
+        \'Ech\'eance du projet & \duedate \\
+        \bottomrule
+    \end{tabularx}
+
+    \vfill
+    \begin{tikzpicture}
+        \node[fill=softbg, draw=secondary!40, rounded corners=4pt, inner sep=10pt, text width=0.88\textwidth, align=left] {
+            \small\color{primary}\textbf{Note de cadrage (d\'emarche V1 $\rightarrow$ V2) :}
+            Ce document pr\'esente la d\'efinition officielle de la version~2 de \textit{RunNote \& CutSheet}, con\c{c}ue comme une application de bureau 100\,\% locale permettant de consulter, renommer virtuellement, annoter par marqueurs temporels et synth\'etiser des fichiers vid\'eo locaux sans jamais modifier les fichiers originaux sur le disque.
+        };
+    \end{tikzpicture}
+    \vspace{0.6cm}
+\end{titlepage}
+
+% --- TABLE DES MATIERES ---
+\tableofcontents
+\newpage
+
+% ==============================================================================
+% SECTION 1 : OBJECTIF DU PROJET
+% ==============================================================================
+\section{Objectif du projet}
+
+\subsection{Contexte et \'evolution du projet (V1 $\rightarrow$ V2)}
+Dans le cadre du module de G\'enie Logiciel en \programlevel\ \`a l'\institution, ce projet vise \`a concevoir, mod\'eliser, d\'evelopper, tester et documenter une application compl\`ete dans un d\'elai contraint se terminant le \textbf{\duedate}.
+
+Sur le plan m\'ethodologique, le projet est assum\'e comme une \textbf{V2} issue d'une r\'eflexion initiale (V1) :
+\begin{itemize}
+    \item \textbf{R\'eflexion initiale (V1)} : une premi\`ere id\'ee s'orientait vers une prise de notes g\'en\'erique ou une interface Web d\'ecoupl\'ee des fichiers de l'ordinateur. La V1 n'a pas \'et\'e d\'evelopp\'ee ni test\'ee ; elle correspond \`a la phase exploratoire du besoin.
+    \item \textbf{Recentrage en V2} : l'analyse concr\`ete du besoin r\'eel a montr\'e que l'utilisateur travaille avant tout sur de lourds enregistrements vid\'eo stock\'es localement sur son poste (\texttt{.mp4}, \texttt{.mkv}, \texttt{.mov}). Il a donc \'et\'e d\'ecid\'e de faire \'evoluer le cahier des charges vers une \textbf{application de bureau locale} capable d'acc\'eder directement aux fichiers vid\'eo sans les d\'eplacer ni les h\'eberger sur un serveur distant.
+\end{itemize}
+Cette transition illustre concr\`etement la d\'emarche it\'erative en g\'enie logiciel : remettre en question une piste initiale avant de coder afin de livrer un produit coh\'erent, r\'ealiste et utile de bout en bout.
+
+\subsection{Probl\`eme trait\'e}
+Les joueurs (notamment en \textit{speedrun} ou analyse de parties) ainsi que les cr\'eateurs de contenu vid\'eo enregistrent r\'eguli\`erement des sessions sous forme de fichiers vid\'eo bruts. Deux difficult\'es majeures apparaissent au quotidien :
+\begin{enumerate}
+    \item \textbf{Noms de fichiers bruts peu lisibles} : les logiciels de capture g\'en\`erent par d\'efaut des noms horodat\'es tels que \texttt{2026-11-28\_19-27-58.mkv}. Identifier rapidement une tentative (\textit{run}) devient difficile. Toutefois, renommer directement les fichiers sur le disque risque de casser des liens dans d'autres logiciels (projets de montage, classements par date) ou de compliquer l'archivage.
+    \item \textbf{Dispersion des outils d'analyse} : visionner une \textit{run}, rep\'erer un passage pr\'ecis, noter une erreur, un \textit{split}, une id\'ee de montage ou un extrait \`a d\'ecouper (\textit{clip}), puis retrouver exactement ce moment plus tard oblige \`a multiplier les allers-retours entre un lecteur vid\'eo externe, un bloc-notes et un tableur.
+\end{enumerate}
+
+\subsection{Objectif g\'en\'eral et objectifs sp\'ecifiques}
+\textbf{Objectif g\'en\'eral :} Concevoir et d\'evelopper une application locale l\'eg\`ere, fiable et autonome permettant de centraliser le visionnage, le nommage virtuel, l'annotation temporelle et la synth\`ese d'enregistrements vid\'eo locaux.
+
+\vspace{0.4em}
+\textbf{Objectifs sp\'ecifiques :}
+\begin{itemize}
+    \item \textbf{OS1 --- Acc\`es local non destructif} : charger et lire sur chaque poste individuel un large \'eventail de fichiers vid\'eo locaux (\texttt{.mp4}, \texttt{.mkv}, \texttt{.mov}, \texttt{.avi}, \texttt{.webm}, etc., selon les codecs pris en charge par le moteur multim\'edia) dans un lecteur int\'egr\'e, sans copier, d\'eplacer ni alt\'erer les fichiers originaux.
+    \item \textbf{OS2 --- Renommage virtuel} : associer un titre/alias lisible dans l'application (ex. \texttt{PB 12}) \`a un fichier brut tout en conservant son chemin complet et son nom d'origine dans une base SQLite.
+    \item \textbf{OS3 --- R\'esilience face aux fichiers d\'eplac\'es} : d\'etecter si un fichier vid\'eo a \'et\'e d\'eplac\'e, renomm\'e ou supprim\'e hors de l'application, et permettre \`a l'utilisateur de le relocaliser sans perdre ses marqueurs ni ses notes.
+    \item \textbf{OS4 --- Marqueurs temporels interactifs} : cr\'eer, modifier et supprimer des marqueurs horodat\'es (\textit{Split}, \textit{Reset}, \textit{Clip}, \textit{Effet}, \textit{Autre}) et d\'eplacer imm\'ediatement la lecture vid\'eo \`a l'instant d'un marqueur d'un simple clic.
+    \item \textbf{OS5 --- Fiches de synth\`ese, export et sauvegarde} : enregistrer une fiche compl\`ete par \textit{run} (date, cat\'egorie/mode, temps ou statut \textit{PB / Reset / \`A analyser}, notes), exporter les donn\'ees en JSON et Markdown lisibles, et sauvegarder/restaurer la base SQLite.
+\end{itemize}
+
+\subsection{Utilisateurs vis\'es}
+\begin{itemize}
+    \item \textbf{Utilisateur principal (local)} : joueur souhaitant analyser ses \textit{runs} et erreurs, ou cr\'eateur/monteur amateur souhaitant pr\'eparer des d\'ecoupages et id\'ees de montage (\textit{cutsheet}) \`a partir de ses captures locales.
+    \item \textbf{\'Evaluateur acad\'emique} : enseignant encadrant lors de la soutenance et de la d\'emonstration sur poste local.
+\end{itemize}
+
+% ==============================================================================
+% SECTION 2 : BESOINS FONCTIONNELS
+% ==============================================================================
+\section{Besoins fonctionnels}
+
+Afin de structurer la sp\'ecification et de pr\'eparer la mod\'elisation UML, les besoins fonctionnels sont pr\'esent\'es par acteur, puis hi\'erarchis\'es selon leur priorit\'e d'impl\'ementation.
+
+\subsection{Acteurs identifi\'es}
+\begin{itemize}
+    \item \textbf{Utilisateur local} : personne qui lance l'application sur son ordinateur, s\'electionne ses vid\'eos, attribue des alias, pilote la lecture, g\`ere les marqueurs, r\'edige les fiches de \textit{run} et d\'eclenche les exports ou sauvegardes.
+    \item \textbf{Syst\`eme local (contr\^ole et persistance)} : moteur applicatif charg\'e des v\'erifications automatiques d'int\'egrit\'e sur le syst\`eme de fichiers, de la persistance SQLite et du traitement des erreurs multim\'edias.
+\end{itemize}
+
+\subsection{Besoins de l'acteur \og{}Utilisateur local\fg{}}
+\begin{enumerate}
+    \item \textbf{Gestion des vid\'eos locales et alias virtuel :}
+    \begin{itemize}
+        \item Importer une r\'ef\'erence vers un fichier vid\'eo local via un s\'electeur natif de fichiers.
+        \item Attribuer et modifier un \textbf{alias virtuel} (ex. \texttt{PB 12}) affich\'e dans la biblioth\`eque, sans jamais renommer ni modifier le fichier physique sur le disque.
+        \item Consulter les m\'etadonn\'ees d'origine (nom de fichier r\'eel, chemin absolu sur le disque).
+        \item Relocaliser un fichier vid\'eo manquant ou d\'eplac\'e en pointant vers son nouvel emplacement, tout en conservant intacts l'alias, les marqueurs et la fiche de synth\`ese.
+        \item Supprimer une entr\'ee de la biblioth\`eque de l'application (sans jamais supprimer le fichier vid\'eo du disque dur).
+    \end{itemize}
+
+    \item \textbf{Lecture vid\'eo int\'egr\'ee :}
+    \begin{itemize}
+        \item Lire, mettre en pause et stopper la vid\'eo directement dans la fen\^etre applicative.
+        \item Naviguer librement via la barre de progression (\textit{timeline}) et r\'egler le volume audio.
+        \item Visualiser le temps courant et la dur\'ee totale au format lisible (\texttt{MM:SS} ou \texttt{HH:MM:SS}).
+    \end{itemize}
+
+    \item \textbf{Gestion des marqueurs temporels interactifs :}
+    \begin{itemize}
+        \item Ajouter un marqueur \`a l'instant courant de lecture (ou \`a un temps pr\'ecis), associ\'e \`a la vid\'eo ouverte, comportant : un identifiant unique, un temps pr\'ecis (en secondes), un type (\textit{Split}, \textit{Reset}, \textit{Clip}, \textit{Effet} ou \textit{Autre}), un titre/label, une description facultative et une date de cr\'eation.
+        \item Modifier les informations d'un marqueur existant et supprimer un marqueur.
+        \item Cliquer sur n'importe quel marqueur dans la liste pour positionner instantan\'ement la lecture vid\'eo au temps correspondant.
+    \end{itemize}
+
+    \item \textbf{Fiches de synth\`ese, export et sauvegarde :}
+    \begin{itemize}
+        \item Compl\'eter la fiche d'analyse d'une \textit{run} : date de la \textit{run}, cat\'egorie/mode, temps r\'ealis\'e ou statut (\textit{PB}, \textit{Reset}, \textit{\`A analyser}), et notes libres de \textit{run} ou de montage.
+        \item Exporter une \textit{run} et l'ensemble de ses marqueurs aux formats \textbf{JSON} (structur\'e) et \textbf{Markdown} (lisible par un humain).
+        \item Cr\'eer une sauvegarde (\textit{backup}) de la base SQLite \`a un emplacement choisi et restaurer une base sauvegard\'ee.
+    \end{itemize}
+\end{enumerate}
+
+\subsection{Besoins automatiques du \og{}Syst\`eme local\fg{}}
+\begin{itemize}
+    \item V\'erifier l'existence et l'accessibilit\'e du fichier vid\'eo sur le disque \`a l'ouverture de l'application et lors de la s\'election d'une \textit{run}.
+    \item Signaler visuellement toute vid\'eo devenue introuvable (d\'eplac\'ee, renomm\'ee ou supprim\'ee sur le disque) sans provoquer de plantage et en laissant les marqueurs/notes consultables.
+    \item Intercepter les erreurs du lecteur multim\'edia (fichier corrompu, codec non support\'e) et afficher un message explicite \`a l'utilisateur.
+    \item Garantir la persistance imm\'ediate des modifications dans la base SQLite sans jamais stocker de fichiers vid\'eo binaires dans la base.
+\end{itemize}
+
+\subsection{Priorisation des fonctionnalit\'es (approche r\'ealiste)}\label{sec:priorisation}
+Afin de garantir une application pleinement op\'erationnelle avant le \duedate, les fonctionnalit\'es sont class\'ees en deux niveaux :
+\begin{itemize}
+    \item \textbf{C\oe{}ur indispensable (Priorit\'e 1 --- livr\'e et test\'e obligatoirement)} : chargement et lecture vid\'eo locale, alias virtuel en SQLite, conservation du chemin d'origine, d\'etection/relocalisation de fichier manquant, CRUD marqueurs + saut au clic, fiche de synth\`ese de \textit{run}, export JSON/Markdown, sauvegarde/restauration SQLite.
+    \item \textbf{Am\'eliorations secondaires (Priorit\'e 2 --- ajout\'ees uniquement apr\`es validation du c\oe{}ur)} : filtrage des marqueurs par type, raccourcis clavier rapides (ex. espace pour lecture/pause, touche d\'edi\'ee pour poser un marqueur), contr\^ole de vitesse de lecture ($0{,}5\times$, $1\times$, $1{,}5\times$).
+\end{itemize}
+
+% ==============================================================================
+% SECTION 3 : BESOINS NON FONCTIONNELS
+% ==============================================================================
+\section{Besoins non fonctionnels}
+
+\begin{table}[H]
+\centering
+\caption{Synth\`ese des besoins non fonctionnels de RunNote \& CutSheet (V2)}
+\vspace{0.3em}
+\begin{tabularx}{\textwidth}{>{\bfseries\color{primary}}l X}
+\toprule
+Crit\`ere & Exigence attendue \\
+\midrule
+Fiabilit\'e \& Int\'egrit\'e &
+L'application ouvre les fichiers vid\'eo en lecture seule : aucune modification, aucun d\'eplacement ni renommage physique sur le disque. Les erreurs d'E/S (fichier absent, permissions) ou de d\'ecodage sont g\'er\'ees proprement sans arr\^et brutal du programme. \\
+\addlinespace
+Performance \& L\'eg\`eret\'e &
+Lancement rapide en environnement local. La base SQLite ne contient que des m\'etadonn\'ees textuelles et num\'eriques (quelques kilooctets), garantissant une empreinte disque minime et un positionnement quasi instantan\'e lors du clic sur un marqueur. \\
+\addlinespace
+Ergonomie \& Clart\'e &
+Interface graphique sobre en fran\c{c}ais, structur\'ee en trois zones logiques (biblioth\`eque, lecteur, marqueurs/fiche), facilitant la prise en main et la d\'emonstration directe devant l'enseignant. \\
+\addlinespace
+Maintenabilit\'e &
+Code Python modulaire s\'eparant nettement l'interface graphique, la logique m\'etier et l'acc\`es aux donn\'ees SQLite ; fonctions document\'ees par \textit{docstrings} et couvertes par des tests unitaires et fonctionnels. \\
+\addlinespace
+S\'ecurit\'e \& Confidentialit\'e &
+Application autonome ex\'ecut\'ee localement sur chaque PC individuel, 100\,\% hors-ligne : aucun serveur distant, aucun compte requis, aucune vid\'eo ni note envoy\'ee sur Internet. Utilisation syst\'ematique de requ\^etes SQL param\'etr\'ees dans SQLite afin d'\'eviter toute erreur de syntaxe ou injection SQL locale. \\
+\addlinespace
+D\'eploiement local &
+Installation autonome et reproductible sur chaque poste individuel Windows via Python~3 et un fichier \texttt{requirements.txt}, accompagn\'ee d'un guide pas \`a pas dans \texttt{README.md}. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ==============================================================================
+% SECTION 4 : METHODOLOGIE ET PLANIFICATION DU PROJET
+% ==============================================================================
+\section{M\'ethodologie et planification du projet}
+
+\subsection{Choix et justification de la m\'ethodologie de gestion de projet}
+Plusieurs familles m\'ethodologiques ont \'et\'e \'etudi\'ees dans le cours :
+\begin{itemize}
+    \item \textbf{Approches pr\'edictives (Cascade, Cycle en V)} : adapt\'ees lorsque l'ensemble des besoins est fig\'e d\`es le d\'epart sur des projets longs, mais peu souples si un ajustement technique ou ergonomique survient tardivement.
+    \item \textbf{Approches it\'eratives, incr\'ementales et agiles (Incr\'emental, SCRUM)} : privil\'egient des livraisons courtes, testables r\'eguli\`erement et capables d'int\'egrer les retours rapidement.
+\end{itemize}
+
+\textbf{Choix retenu :} Une \textbf{approche it\'erative et incr\'ementale (inspir\'ee de SCRUM, adapt\'ee en it\'erations courtes pour un d\'eveloppeur unique)}.
+
+\textbf{Justification :}
+\begin{enumerate}
+    \item \textbf{D\'elai court et imp\'eratif} : le projet se d\'eroule sur \textbf{13 jours calendaires} (du \startdate\ au \duedate). Construire l'application par incr\'ements fonctionnels permet de disposer \`a chaque \'etape d'un logiciel qui compile et s'ex\'ecute, r\'eduisant fortement le risque de se retrouver sans d\'emonstration fonctionnelle \`a l'\'ech\'eance.
+    \item \textbf{Travail individuel} : les rituels lourds d'une \'equipe SCRUM (r\'eunions quotidiennes \`a plusieurs) sont all\'eg\'es, tout en conservant le principe de \textit{backlog} prioris\'e (Section~\ref{sec:priorisation}) et de mini-\textit{sprints} de 2 jours.
+    \item \textbf{Coh\'erence avec l'\'evolution V1 $\rightarrow$ V2} : cette d\'emarche refl\`ete naturellement l'affinage progressif du besoin entre la r\'eflexion initiale V1 et la r\'ealisation cibl\'ee de la V2.
+\end{enumerate}
+
+\subsection{D\'ecoupage en t\^aches et calendrier (29 novembre -- 11 d\'ecembre 2026)}
+
+\begin{table}[H]
+\centering
+\caption{Planification pr\'evisionnelle des t\^aches du projet}
+\vspace{0.3em}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}l X l l}
+\toprule
+Phase & T\^aches principales & P\'eriode & Livrable associ\'e \\
+\midrule
+P1 : Cadrage & Bilan de la r\'eflexion V1 et recentrage V2, choix d'architecture (Choix~A), cahier des charges sous Overleaf & 29/11 -- 30/11 & Cahier des charges V2 PDF \\
+P2 : Conception & Diagrammes UML (cas d'utilisation, s\'equence, classes/SQLite), init Git/GitHub & 01/12 -- 02/12 & Mod\`eles UML + d\'ep\^ot Git \\
+P3 : Incr\'ement 1 & Base SQLite, s\'election vid\'eo locale, lecteur PySide6, alias virtuel & 03/12 -- 04/12 & Socle lecteur + BDD \\
+P4 : Incr\'ement 2 & Marqueurs temporels (CRUD + clic timecode), d\'etection \& relocalisation & 05/12 -- 06/12 & Gestion marqueurs \\
+P5 : Incr\'ement 3 & Fiches de \textit{run}, export JSON/Markdown, sauvegarde \& restauration SQLite & 07/12 -- 08/12 & Exports \& sauvegarde \\
+P6 : Tests \& Finition & Tests unitaires (\texttt{unittest}/\texttt{pytest}), tests r\'eels vid\'eos locales, gest. erreurs & 09/12 & Suite de tests valid\'ee \\
+P7 : Cl\^oture & R\'edaction \texttt{README.md}, captures d'\'ecran, rapport final LaTeX, archive \texttt{.zip} & 10/12 -- 11/12 & GitHub + Archive \texttt{.zip} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Diagramme de GANTT}
+\begin{figure}[H]
+\centering
+\shorthandoff{;:!?}
+\resizebox{\textwidth}{!}{%
+\begin{ganttchart}[
+    vgrid,
+    hgrid,
+    x unit=0.68cm,
+    y unit title=0.60cm,
+    y unit chart=0.56cm,
+    title height=1,
+    bar/.append style={fill=secondary!80, rounded corners=2pt},
+    group/.append style={fill=primary!90},
+    milestone/.append style={fill=accent, rounded corners=1pt},
+    bar label font=\small,
+    group label font=\small\bfseries,
+    title label font=\footnotesize\bfseries
+]{1}{13}
+\gantttitle{Calendrier de r\'ealisation : 29 novembre au 11 d\'ecembre 2026}{13} \\
+\gantttitle{29/11}{1}\gantttitle{30/11}{1}\gantttitle{01/12}{1}\gantttitle{02/12}{1}%
+\gantttitle{03/12}{1}\gantttitle{04/12}{1}\gantttitle{05/12}{1}\gantttitle{06/12}{1}%
+\gantttitle{07/12}{1}\gantttitle{08/12}{1}\gantttitle{09/12}{1}\gantttitle{10/12}{1}%
+\gantttitle{11/12}{1} \\
+\ganttgroup{Phase 1 : Cadrage (V1 -- V2)}{1}{2} \\
+\ganttbar{Bilan r\'eflexion V1 \& recentrage V2}{1}{1} \\
+\ganttbar{Choix A \& Cahier des charges (Overleaf)}{1}{2} \\
+\ganttgroup{Phase 2 : Conception UML \& Git}{3}{4} \\
+\ganttbar{Diagrammes UML \& Sch\'ema SQLite}{3}{4} \\
+\ganttbar{Initialisation d\'ep\^ot Git / GitHub}{4}{4} \\
+\ganttgroup{Phase 3--5 : D\'eveloppement incr\'emental}{5}{10} \\
+\ganttbar{Incr. 1 : SQLite, Lecteur PySide6, Alias}{5}{6} \\
+\ganttbar{Incr. 2 : Marqueurs \& Relocalisation}{7}{8} \\
+\ganttbar{Incr. 3 : Fiche Run, Export, Sauvegarde}{9}{10} \\
+\ganttgroup{Phase 6--7 : Validation \& Livraison}{11}{13} \\
+\ganttbar{Tests unitaires \& vid\'eos r\'eelles}{11}{11} \\
+\ganttbar{README, captures, rapport PDF, .zip}{12}{13} \\
+\ganttmilestone{Rendu final (11 d\'ecembre 2026)}{13}
+\end{ganttchart}%
+}
+\caption{Diagramme de GANTT pr\'evisionnel du projet RunNote \& CutSheet (V2)}
+\end{figure}
+
+% ==============================================================================
+% SECTION 5 : CHOIX TECHNIQUES
+% ==============================================================================
+\section{Choix techniques}
+
+\subsection{Comparaison des architectures locales possibles}
+Deux architectures principales ont \'et\'e \'evalu\'ees pour r\'ealiser cette application locale en Licence~2 :
+
+\begin{table}[H]
+\centering
+\caption{Comparatif entre architecture Desktop native et architecture Web locale}
+\vspace{0.3em}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries\color{primary}}l X X}
+\toprule
+Crit\`ere & Option A : Python + PySide6 + SQLite & Option B : Python + Flask + HTML/CSS/JS + SQLite \\
+\midrule
+Apprentissage en L2 &
+Un seul langage (Python) ; prise en main rapide des widgets Qt (\textit{Signaux/Slots}) pour une fen\^etre unique. &
+Ma\^itrise simultan\'ee de Python/Flask, HTML/CSS, JavaScript asynchrone et d'une API REST. \\
+\addlinespace
+Acc\`es fichiers locaux &
+Natif via \texttt{QFileDialog} : obtient directement le chemin r\'eel sur disque sans copier la vid\'eo ni contourner le navigateur. &
+Les navigateurs masquent les chemins r\'eels (\texttt{fakepath}) pour des raisons de s\'ecurit\'e et imposent un explorateur c\^ot\'e serveur ou du streaming HTTP \textit{Range}. \\
+\addlinespace
+Formats MP4, MKV, MOV &
+\texttt{QtMultimedia} (PySide6~6.5+) embarque un backend FFmpeg dans ses paquets Windows, offrant une large prise en charge potentielle sans installation externe. &
+La balise HTML5 \texttt{<video>} d\'epend du navigateur : \texttt{.mkv} et de nombreux \texttt{.mov} sont refus\'es ou instables selon le navigateur, sauf \`a installer FFmpeg en plus. \\
+\addlinespace
+D\'ependances &
+Une seule d\'ependance majeure (\texttt{PySide6}) + biblioth\`eque standard Python (\texttt{sqlite3}, \texttt{pathlib}, \texttt{json}). &
+\texttt{Flask} + navigateur Web + gestion \'eventuelle d'un outil externe (FFmpeg) pour les formats non Web. \\
+\addlinespace
+D\'emonstration \& D\'elai &
+Lancement direct en un clic/commande, z\'ero conflit de port r\'eseau, tr\`es fiable en soutenance avant le 11/12/2026. &
+N\'ecessite de lancer un serveur local et de g\'erer la compatibilit\'e navigateur lors de la d\'emonstration. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Architecture d\'efinitive retenue et justification}
+L'architecture retenue de mani\`ere \textbf{d\'efinitive} (Choix~A) pour l'ensemble du projet est :
+\begin{center}
+    \textbf{Application de bureau 100\,\% locale sur chaque PC individuel : Python~3 + PySide6 (QtMultimedia) + SQLite~3}
+\end{center}
+Ce choix privil\'egie la \textbf{simplicit\'e}, la \textbf{fiabilit\'e}, l'\textbf{autonomie par poste individuel} (z\'ero serveur, z\'ero exposition r\'eseau) et la \textbf{facilit\'e de d\'emonstration} : il \'evite le cloisonnement des navigateurs face aux fichiers locaux, supprime la complexit\'e d'une API HTTP de streaming vid\'eo et concentre tout le code dans un seul langage clair et testable avant le \duedate.
+
+\subsection{Outils et technologies retenus}
+\begin{itemize}
+    \item \textbf{Langage : Python~3} --- Langage enseign\'e et recommand\'e dans le cours, lisible et adapt\'e \`a une architecture modulaire.
+    \item \textbf{Interface graphique et moteur vid\'eo : PySide6 (\texttt{QtWidgets} + \texttt{QtMultimedia})} --- Framework officiel Qt6 pour Python permettant de cr\'eer une fen\^etre native r\'eactive et d'int\'egrer \texttt{QMediaPlayer} et \texttt{QVideoWidget}.
+    \item \textbf{Base de donn\'ees : SQLite~3 (\texttt{sqlite3})} --- Moteur relationnel int\'egr\'e en standard dans Python, stockant toutes les m\'etadonn\'ees dans un unique fichier local propre \`a chaque ordinateur, sans serveur \`a administrer.
+    \item \textbf{Tests : \texttt{unittest} / \texttt{pytest}} --- Automatisation des v\'erifications sur la base SQLite, la logique de relocalisation et les exports.
+    \item \textbf{Versionnement et documentation : Git / GitHub et LaTeX (Overleaf)} --- Suivi propre de l'historique du code et production de documents acad\'emiques structur\'es.
+\end{itemize}
+
+\subsection{Limites de compatibilit\'e des formats et codecs vid\'eo}
+En informatique multim\'edia, l'extension d'un fichier (\texttt{.mp4}, \texttt{.mkv}, \texttt{.mov}, \texttt{.avi}, \texttt{.webm}, etc.) d\'esigne un \textbf{conteneur} (l'enveloppe), tandis que la vid\'eo et l'audio \`a l'int\'erieur sont encod\'es avec un \textbf{codec} (ex. H.264, HEVC/H.265, VP9, AV1, AAC, Opus). L'application ouvrira la s\'election de fichiers aux principaux conteneurs vid\'eo courants (ainsi qu'un filtre \og{}Tous les fichiers\fg{}) afin de maximiser la compatibilit\'e via le backend \textbf{FFmpeg} int\'egr\'e dans \texttt{QtMultimedia} (PySide6).
+
+Toutefois, aucun lecteur ne peut garantir math\'ematiquement la lecture de 100\,\% des combinaisons conteneur/codec existantes (fichiers chiffr\'es par DRM, codecs propri\'etaires rares ou fichiers corrompus).
+\textbf{Engagement de transparence :} \`a ce stade du cahier des charges, la lecture r\'eelle des diff\'erents formats (\texttt{.mp4}, \texttt{.mkv}, \texttt{.mov}, etc.) n'a pas encore \'et\'e test\'ee ; la compatibilit\'e effective sera v\'erifi\'ee exp\'erimentalement sur tes propres fichiers vid\'eo lors de la phase de d\'eveloppement et de tests, et toute erreur de d\'ecodage sera proprement intercept\'ee par l'application sans plantage.
+
+% ==============================================================================
+% SECTION 6 : ARCHITECTURE DE L'APPLICATION
+% ==============================================================================
+\section{Architecture de l'application}
+
+\subsection{Organisation en couches}
+L'application adopte une \textbf{architecture logique en trois couches} afin de s\'eparer clairement l'affichage, les r\`egles m\'etier et le stockage :
+\begin{enumerate}
+    \item \textbf{Couche Pr\'esentation (UI --- PySide6)} : regroupe la fen\^etre principale, la biblioth\`eque des \textit{runs} (alias virtuel et indicateur de fichier manquant), le lecteur vid\'eo int\'egr\'e (\texttt{QMediaPlayer} / \texttt{QVideoWidget}), le panneau des marqueurs temporels et la fiche de synth\`ese.
+    \item \textbf{Couche Logique M\'etier \& Services (Python)} : orchestre le renommage virtuel, la v\'erification d'existence des fichiers et leur relocalisation (\texttt{RunService}), la gestion et le tri des marqueurs (\texttt{MarkerService}), ainsi que l'export JSON/Markdown et la sauvegarde/restauration (\texttt{ExportBackupService}).
+    \item \textbf{Couche Acc\`es aux Donn\'ees (DAO / Repository)} : centralise toutes les requ\^etes SQL param\'etr\'ees vers le fichier SQLite local (\texttt{runnote.db}) sans m\'elanger le SQL avec l'interface graphique.
+\end{enumerate}
+
+\subsection{Sch\'ema des composants et interactions}
+\begin{figure}[H]
+\centering
+\shorthandoff{;:!?}
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+    font=\small,
+    comp/.style={
+        draw=primary,
+        thick,
+        fill=white,
+        rounded corners=3pt,
+        minimum height=1.55cm,
+        align=center,
+        inner sep=5pt
+    },
+    store/.style={
+        draw=secondary,
+        thick,
+        fill=softbg,
+        rounded corners=3pt,
+        minimum height=1.35cm,
+        align=center,
+        inner sep=5pt
+    },
+    layer/.style={
+        draw=muted!60,
+        dashed,
+        rounded corners=5pt,
+        fill=softbg!55,
+        inner sep=10pt
+    },
+    arr/.style={-{Stealth[length=2.3mm]}, thick, color=primary},
+    biarr/.style={{Stealth[length=2.3mm]}-{Stealth[length=2.3mm]}, thick, color=secondary},
+    roarr/.style={-{Stealth[length=2.3mm]}, thick, dashed, color=accent}
+]
+
+% --- COUCHE 1 : PRESENTATION ---
+\node[comp, text width=4.3cm] (ui_lib)    at (0, 0) {\textbf{Biblioth\`eque Runs}\\{\footnotesize Liste, alias virtuel,}\\alerte fichier manquant};
+\node[comp, text width=4.3cm] (ui_player) at (5.8, 0) {\textbf{Lecteur Vid\'eo}\\{\footnotesize \texttt{QMediaPlayer} + \texttt{QVideoWidget}}\\Contr\^oles \& timecode};
+\node[comp, text width=4.3cm] (ui_notes)  at (11.6, 0) {\textbf{Marqueurs \& Fiche}\\{\footnotesize Liste interactive, notes,}\\boutons Export / Backup};
+
+% --- COUCHE 2 : SERVICES METIER ---
+\node[comp, text width=4.3cm] (svc_run)    at (0, -3.3) {\textbf{RunService}\\{\footnotesize Alias virtuel, v\'erif. chemin,}\\relocalisation sans perte};
+\node[comp, text width=4.3cm] (svc_marker) at (5.8, -3.3) {\textbf{MarkerService}\\{\footnotesize CRUD marqueurs, tri,}\\formatage timecode};
+\node[comp, text width=4.3cm] (svc_export) at (11.6, -3.3) {\textbf{ExportBackupService}\\{\footnotesize Export JSON / Markdown,}\\backup \& restauration \texttt{.db}};
+
+% --- COUCHE 3 : DAO & ENTREE/SORTIE ---
+\node[store, text width=4.3cm] (fs_video) at (0, -6.4) {\textbf{Disque : Vid\'eos locales}\\{\footnotesize \texttt{.mp4}, \texttt{.mkv}, \texttt{.mov}, \texttt{.avi}, \dots}\\Lecture seule (jamais modifi\'ees)};
+\node[comp, text width=4.3cm]  (dao)      at (5.8, -6.4) {\textbf{Couche DAO / Repository}\\{\footnotesize \texttt{sqlite3} (requ\^etes SQL}\\param\'etr\'ees)};
+\node[store, text width=4.3cm] (fs_out)   at (11.6, -6.4) {\textbf{Disque : Exports \& Backup}\\{\footnotesize Fichiers \texttt{.json}, \texttt{.md}}\\et copies \texttt{.db}};
+
+% --- STOCKAGE BASE DE DONNEES ---
+\node[store, draw=primary, fill=primary!10, text width=6.4cm] (db_sqlite) at (5.8, -8.8) {\textbf{Base de donn\'ees SQLite (\texttt{runnote.db})}\\{\footnotesize Tables \texttt{runs} et \texttt{markers} (m\'etadonn\'ees uniquement, 0 binaire vid\'eo)}};
+
+% --- CADRES DE COUCHES ---
+\begin{scope}[on background layer]
+    \node[layer, fit=(ui_lib)(ui_player)(ui_notes), label={[anchor=south west, font=\footnotesize\bfseries, color=primary]north west:Couche Pr\'esentation (PySide6)}] {};
+    \node[layer, fit=(svc_run)(svc_marker)(svc_export), label={[anchor=south west, font=\footnotesize\bfseries, color=primary]north west:Couche Logique M\'etier \& Services (Python)}] {};
+\end{scope}
+
+% --- INTERACTIONS ---
+\draw[biarr] (ui_lib.east) -- (ui_player.west);
+\draw[biarr] (ui_player.east) -- node[above, font=\scriptsize, color=secondary] {Seek / t} (ui_notes.west);
+
+\draw[biarr] (ui_lib.south) -- (svc_run.north);
+\draw[biarr] (ui_notes.south west) -- (svc_marker.north east);
+\draw[biarr] (ui_notes.south) -- (svc_export.north);
+
+\draw[roarr] ([xshift=-1.4cm]ui_player.south) |- (2.9, -1.65) -- (2.9, -4.75) -| ([xshift=1.3cm]fs_video.north) node[pos=0.22, above, font=\scriptsize, color=accent, fill=white, inner sep=1.5pt] {Flux vid\'eo};
+\draw[roarr] ([xshift=-0.8cm]svc_run.south) -- node[left, font=\scriptsize, color=accent] {V\'erif.} ([xshift=-0.8cm]fs_video.north);
+
+\draw[arr, preaction={draw=white, -, line width=4pt}] (svc_run.south east) -- (dao.north west);
+\draw[arr] (svc_marker.south) -- (dao.north);
+\draw[arr] (svc_export.south west) -- (dao.north east);
+\draw[arr] (svc_export.south) -- node[right, font=\scriptsize, color=primary] {\'Ecriture} (fs_out.north);
+
+\draw[biarr] (dao.south) -- node[right, font=\scriptsize, color=secondary] {CRUD SQL} (db_sqlite.north);
+
+\end{tikzpicture}%
+}
+\caption{Architecture logicielle en couches et interactions entre composants de la V2}
+\end{figure}
+
+\subsection{Description des interactions principales}
+\begin{itemize}
+    \item \textbf{Chargement et renommage virtuel} : l'utilisateur choisit un fichier vid\'eo local dans \texttt{Biblioth\`eque Runs}. \texttt{RunService} v\'erifie le chemin sur le disque sans modifier le fichier, enregistre son nom d'origine, son chemin absolu et l'alias virtuel (ex. \texttt{PB 12}) via la couche \texttt{DAO} dans \texttt{runnote.db}, puis transmet le chemin au \texttt{Lecteur Vid\'eo}.
+    \item \textbf{Ajout et navigation par marqueur} : pendant la lecture, l'utilisateur clique sur \og{}Ajouter un marqueur\fg{} ; \texttt{Marqueurs \& Fiche} r\'ecup\`ere le timecode exact aupr\`es de \texttt{QMediaPlayer} et le confie \`a \texttt{MarkerService} qui le sauvegarde dans SQLite. Lors d'un clic sur un marqueur de la liste, l'interface appelle la m\'ethode de positionnement (\texttt{setPosition}) du lecteur vid\'eo pour sauter directement \`a l'instant enregistr\'e.
+    \item \textbf{D\'etection et relocalisation d'un fichier introuvable} : si la vid\'eo a \'et\'e d\'eplac\'ee hors de l'application, \texttt{RunService} d\'etecte l'absence du fichier sur le disque et affiche un avertissement clair sans supprimer les donn\'ees SQLite. L'utilisateur peut cliquer sur \og{}Relocaliser\fg{} pour s\'electionner le nouvel emplacement ; seul le champ chemin dans SQLite est mis \`a jour, pr\'eservant l'int\'egralit\'e des marqueurs et de la fiche de \textit{run}.
+    \item \textbf{Export et sauvegarde} : \texttt{ExportBackupService} lit la \textit{run} et ses marqueurs via le \texttt{Repository} et g\'en\`ere un fichier \texttt{.json} ou \texttt{.md} proprement format\'e sur le disque, ou copie de fa\c{c}on s\'ecuris\'ee la base \texttt{runnote.db}.
+\end{itemize}
+
+\end{document}
