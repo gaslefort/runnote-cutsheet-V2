@@ -27,7 +27,8 @@ from PySide6.QtWidgets import (
 )
 
 from ..models import VideoRun
-from ..services import RunService
+from ..services import MarkerService, RunService
+from .marker_panel import MarkerPanelWidget
 from .player_widget import VideoPlayerWidget
 
 
@@ -117,15 +118,35 @@ QSlider:focus {
     border-radius: 4px;
     background-color: #1E293B;
 }
+QDialog {
+    background-color: #1F2937;
+}
+QLineEdit, QPlainTextEdit, QTextEdit, QComboBox {
+    background-color: #111827;
+    color: #F3F4F6;
+    border: 1px solid #374151;
+    border-radius: 5px;
+    padding: 5px 8px;
+}
+QComboBox QAbstractItemView {
+    background-color: #1F2937;
+    color: #F3F4F6;
+    selection-background-color: #2563EB;
+}
 """
 
 
 class MainWindow(QMainWindow):
     """Fenêtre principale coordonnant bibliothèque locale, lecteur et services."""
 
-    def __init__(self, run_service: RunService) -> None:
+    def __init__(
+        self,
+        run_service: RunService,
+        marker_service: Optional[MarkerService] = None,
+    ) -> None:
         super().__init__()
         self.run_service = run_service
+        self.marker_service = marker_service or MarkerService(run_service.repo)
         self._current_run: Optional[VideoRun] = None
         self._runs_by_id: dict[int, VideoRun] = {}
 
@@ -180,8 +201,13 @@ class MainWindow(QMainWindow):
 
         splitter.addWidget(self._build_library_panel())
         splitter.addWidget(self._build_player_panel())
-        splitter.addWidget(self._build_next_step_panel())
-        splitter.setSizes([290, 640, 300])
+        self._marker_panel = MarkerPanelWidget(
+            self.marker_service,
+            get_current_time_cb=self._player_widget.current_time_seconds,
+            parent=self,
+        )
+        splitter.addWidget(self._marker_panel)
+        splitter.setSizes([280, 620, 340])
 
     def _build_library_panel(self) -> QFrame:
         panel = QFrame(self)
@@ -288,34 +314,6 @@ class MainWindow(QMainWindow):
 
         return panel
 
-    def _build_next_step_panel(self) -> QFrame:
-        panel = QFrame(self)
-        panel.setObjectName("PanelCard")
-        layout = QVBoxLayout(panel)
-        layout.setContentsMargins(12, 12, 12, 12)
-        layout.setSpacing(8)
-
-        title = QLabel("Marqueurs & Fiche de run", panel)
-        title.setObjectName("SectionTitle")
-        layout.addWidget(title)
-
-        info = QLabel(
-            "Socle V2 (Incrément 1) actif :\n"
-            "• Chargement local sans modifier les originaux\n"
-            "• Alias virtuel enregistré dans SQLite\n"
-            "• Détection & relocalisation de fichiers déplacés\n\n"
-            "À l'étape suivante (Incrément 2 & 3), cette zone accueillera :\n"
-            "• Les marqueurs temporels interactifs (Split, Reset, Clip, Effet)\n"
-            "• Le saut immédiat au clic sur un marqueur\n"
-            "• La fiche de synthèse et l'export JSON / Markdown.",
-            panel,
-        )
-        info.setWordWrap(True)
-        info.setObjectName("MutedText")
-        layout.addWidget(info)
-        layout.addStretch(1)
-        return panel
-
     def _connect_signals(self) -> None:
         self._import_btn.clicked.connect(self._on_import_clicked)
         self._rename_btn.clicked.connect(self._on_rename_clicked)
@@ -327,6 +325,7 @@ class MainWindow(QMainWindow):
         self._player_widget.playback_error.connect(self._on_playback_error)
         self._player_widget.playback_paused.connect(self._on_playback_paused)
         self._player_widget.playback_stopped.connect(self._on_playback_stopped)
+        self._marker_panel.marker_selected_seek.connect(self._on_marker_seek_requested)
 
     def _set_run_actions_enabled(self, enabled: bool) -> None:
         for btn in (self._rename_btn, self._relocate_btn, self._remove_btn):
@@ -423,6 +422,7 @@ class MainWindow(QMainWindow):
         self._update_last_pos_display(None)
         self._missing_banner.setVisible(False)
         self._player_widget.clear_video()
+        self._marker_panel.set_run(None)
 
     def _on_run_selected(
         self,
@@ -453,6 +453,7 @@ class MainWindow(QMainWindow):
         )
         self._orig_path_label.setText(f"Chemin complet : {run.file_path}")
         self._update_last_pos_display(run)
+        self._marker_panel.set_run(run)
 
         if available:
             self._missing_banner.setVisible(False)
@@ -464,6 +465,19 @@ class MainWindow(QMainWindow):
         else:
             self._missing_banner.setVisible(True)
             self._player_widget.clear_video()
+
+    def _on_marker_seek_requested(self, seconds: float) -> None:
+        if self._current_run is None:
+            return
+        if not self._current_run.is_available:
+            QMessageBox.information(
+                self,
+                "Fichier introuvable",
+                "Le fichier vidéo associé est introuvable sur le disque.\n"
+                "Utilisez « Relocaliser » pour retrouver le fichier puis cliquez de nouveau sur le marqueur.",
+            )
+            return
+        self._player_widget.seek_to(seconds)
 
     def _on_import_clicked(self) -> None:
         file_path, _ = QFileDialog.getOpenFileName(
