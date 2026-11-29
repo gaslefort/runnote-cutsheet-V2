@@ -151,7 +151,7 @@ class MarkerPanelWidget(QFrame):
         layout.setSpacing(8)
 
         header_row = QHBoxLayout()
-        title = QLabel("Marqueurs temporels", self)
+        title = QLabel("📍  Marqueurs temporels", self)
         title.setObjectName("SectionTitle")
         self._filter_combo = QComboBox(self)
         self._filter_combo.addItem("Tous")
@@ -163,7 +163,7 @@ class MarkerPanelWidget(QFrame):
         header_row.addWidget(self._filter_combo)
         layout.addLayout(header_row)
 
-        self._add_btn = QPushButton("+ Ajouter un marqueur (instant courant)", self)
+        self._add_btn = QPushButton("＋  Marqueur à l'instant courant", self)
         self._add_btn.setFocusPolicy(Qt.NoFocus)
         layout.addWidget(self._add_btn)
 
@@ -187,9 +187,9 @@ class MarkerPanelWidget(QFrame):
 
         # Boutons Modifier / Supprimer
         actions_row = QHBoxLayout()
-        self._edit_btn = QPushButton("Modifier", self)
+        self._edit_btn = QPushButton("✏️ Modifier", self)
         self._edit_btn.setObjectName("SecondaryBtn")
-        self._delete_btn = QPushButton("Supprimer", self)
+        self._delete_btn = QPushButton("🗑️ Supprimer", self)
         self._delete_btn.setObjectName("DangerBtn")
         for btn in (self._edit_btn, self._delete_btn):
             btn.setFocusPolicy(Qt.NoFocus)

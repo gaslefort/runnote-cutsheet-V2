@@ -144,16 +144,16 @@ class TestUIFunctional(unittest.TestCase):
     def test_volume_percentage_and_arrow_step_when_focused(self) -> None:
         self.win = MainWindow(self.run_service, self.marker_service, self.export_service)
         pw = self.win._player_widget
-        self.assertEqual(pw._volume_label.text(), "Volume : 80 %")
+        self.assertEqual(pw._volume_label.text(), "80 %")
 
         pw._volume_slider.setFocus()
         QTest.keyClick(pw._volume_slider, Qt.Key_Left)
         self.assertEqual(pw._volume_slider.value(), 79)
-        self.assertEqual(pw._volume_label.text(), "Volume : 79 %")
+        self.assertEqual(pw._volume_label.text(), "79 %")
 
         QTest.keyClick(pw._volume_slider, Qt.Key_Right)
         self.assertEqual(pw._volume_slider.value(), 80)
-        self.assertEqual(pw._volume_label.text(), "Volume : 80 %")
+        self.assertEqual(pw._volume_label.text(), "80 %")
 
     def test_resume_playback_and_marker_click_seek(self) -> None:
         vid_a = self.tmp_path / "runA.avi"

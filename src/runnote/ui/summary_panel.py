@@ -60,7 +60,7 @@ class RunSummaryPanelWidget(QFrame):
         layout.setContentsMargins(12, 12, 12, 12)
         layout.setSpacing(10)
 
-        title = QLabel("Fiche de synthèse", self)
+        title = QLabel("📊  Fiche de synthèse", self)
         title.setObjectName("SectionTitle")
         layout.addWidget(title)
 
@@ -97,7 +97,7 @@ class RunSummaryPanelWidget(QFrame):
         layout.addWidget(self._notes_edit, stretch=1)
 
         save_row = QHBoxLayout()
-        self._save_btn = QPushButton("Enregistrer la fiche", self)
+        self._save_btn = QPushButton("💾  Enregistrer la fiche", self)
         self._save_btn.setFocusPolicy(Qt.NoFocus)
         self._save_status_label = QLabel("", self)
         self._save_status_label.setObjectName("MutedText")
@@ -106,14 +106,14 @@ class RunSummaryPanelWidget(QFrame):
         layout.addLayout(save_row)
 
         # Zone Export JSON / Markdown
-        export_title = QLabel("Exporter cette run", self)
+        export_title = QLabel("📤  Exporter cette run", self)
         export_title.setObjectName("SectionTitle")
         layout.addWidget(export_title)
 
         export_row = QHBoxLayout()
-        self._export_json_btn = QPushButton("Exporter JSON...", self)
+        self._export_json_btn = QPushButton("{ } JSON...", self)
         self._export_json_btn.setObjectName("SecondaryBtn")
-        self._export_md_btn = QPushButton("Exporter Markdown...", self)
+        self._export_md_btn = QPushButton("📝 Markdown...", self)
         self._export_md_btn.setObjectName("SecondaryBtn")
         for btn in (self._export_json_btn, self._export_md_btn):
             btn.setFocusPolicy(Qt.NoFocus)
@@ -122,14 +122,14 @@ class RunSummaryPanelWidget(QFrame):
         layout.addLayout(export_row)
 
         # Zone Sauvegarde / Restauration SQLite (toujours active même si aucune run ouverte)
-        backup_title = QLabel("Base de données locale (SQLite)", self)
+        backup_title = QLabel("💾  Base de données locale", self)
         backup_title.setObjectName("SectionTitle")
         layout.addWidget(backup_title)
 
         backup_row = QHBoxLayout()
-        self._backup_btn = QPushButton("Sauvegarder BDD...", self)
+        self._backup_btn = QPushButton("⬇ Sauvegarder...", self)
         self._backup_btn.setObjectName("SecondaryBtn")
-        self._restore_btn = QPushButton("Restaurer BDD...", self)
+        self._restore_btn = QPushButton("⬆ Restaurer...", self)
         self._restore_btn.setObjectName("WarningBtn")
         for btn in (self._backup_btn, self._restore_btn):
             btn.setFocusPolicy(Qt.NoFocus)

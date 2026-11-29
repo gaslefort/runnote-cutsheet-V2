@@ -41,8 +41,9 @@ VIDEO_FILE_FILTER = (
 )
 
 APP_STYLESHEET = """
+/* ── Base ── */
 QMainWindow {
-    background-color: #111827;
+    background-color: #0F172A;
     color: #F3F4F6;
 }
 QWidget {
@@ -50,109 +51,218 @@ QWidget {
     font-family: "Segoe UI", sans-serif;
     font-size: 13px;
 }
+
+/* ── Panneaux (cards) ── */
 QFrame#PanelCard {
-    background-color: #1F2937;
-    border: 1px solid #374151;
-    border-radius: 8px;
+    background-color: #1E293B;
+    border: 1px solid #334155;
+    border-radius: 10px;
 }
 QFrame#AlertBanner {
     background-color: #7F1D1D;
     border: 1px solid #EF4444;
     border-radius: 6px;
 }
+
+/* ── Titres et texte secondaire ── */
 QLabel#SectionTitle {
     font-size: 15px;
     font-weight: bold;
     color: #93C5FD;
 }
+QLabel#AppTitle {
+    font-size: 17px;
+    font-weight: bold;
+    color: #60A5FA;
+}
 QLabel#MutedText {
-    color: #9CA3AF;
+    color: #94A3B8;
     font-size: 12px;
 }
+
+/* ── Liste de la bibliothèque ── */
 QListWidget {
-    background-color: #111827;
-    border: 1px solid #374151;
+    background-color: #0F172A;
+    border: 1px solid #334155;
     border-radius: 6px;
     padding: 4px;
+    outline: none;
 }
 QListWidget::item {
-    padding: 7px 8px;
-    border-radius: 4px;
+    padding: 8px 10px;
+    border-radius: 5px;
+    margin: 1px 0;
+}
+QListWidget::item:hover {
+    background-color: #1E3A5F;
 }
 QListWidget::item:selected {
     background-color: #2563EB;
     color: #FFFFFF;
 }
+
+/* ── Boutons ── */
 QPushButton {
     background-color: #2563EB;
     color: #FFFFFF;
     border: none;
     border-radius: 6px;
-    padding: 7px 12px;
+    padding: 7px 14px;
     font-weight: 600;
 }
 QPushButton:hover {
+    background-color: #3B82F6;
+}
+QPushButton:pressed {
     background-color: #1D4ED8;
 }
 QPushButton:disabled {
-    background-color: #374151;
-    color: #6B7280;
+    background-color: #334155;
+    color: #64748B;
+}
+QPushButton#PlayBtn {
+    background-color: #059669;
+    padding: 7px 18px;
+}
+QPushButton#PlayBtn:hover {
+    background-color: #10B981;
+}
+QPushButton#PlayBtn:pressed {
+    background-color: #047857;
 }
 QPushButton#SecondaryBtn {
-    background-color: #374151;
+    background-color: #334155;
 }
 QPushButton#SecondaryBtn:hover {
-    background-color: #4B5563;
+    background-color: #475569;
 }
 QPushButton#DangerBtn {
     background-color: #991B1B;
 }
 QPushButton#DangerBtn:hover {
-    background-color: #B91C1C;
+    background-color: #DC2626;
 }
 QPushButton#WarningBtn {
     background-color: #D97706;
 }
 QPushButton#WarningBtn:hover {
-    background-color: #B45309;
+    background-color: #F59E0B;
+}
+
+/* ── Sliders (timeline + volume) ── */
+QSlider::groove:horizontal {
+    height: 6px;
+    background: #334155;
+    border-radius: 3px;
+}
+QSlider::handle:horizontal {
+    background: #60A5FA;
+    border: 2px solid #2563EB;
+    width: 14px;
+    height: 14px;
+    margin: -5px 0;
+    border-radius: 8px;
+}
+QSlider::handle:horizontal:hover {
+    background: #93C5FD;
+}
+QSlider::sub-page:horizontal {
+    background: #2563EB;
+    border-radius: 3px;
+}
+QSlider#TimelineSlider::groove:horizontal {
+    height: 8px;
+    border-radius: 4px;
+}
+QSlider#TimelineSlider::handle:horizontal {
+    width: 16px;
+    height: 16px;
+    margin: -5px 0;
+    border-radius: 9px;
 }
 QSlider:focus {
     border: 1px solid #60A5FA;
     border-radius: 4px;
-    background-color: #1E293B;
+    background-color: transparent;
 }
-QDialog {
-    background-color: #1F2937;
-}
+
+/* ── Champs de saisie ── */
 QLineEdit, QPlainTextEdit, QTextEdit, QComboBox {
-    background-color: #111827;
+    background-color: #0F172A;
     color: #F3F4F6;
-    border: 1px solid #374151;
-    border-radius: 5px;
-    padding: 5px 8px;
-}
-QComboBox QAbstractItemView {
-    background-color: #1F2937;
-    color: #F3F4F6;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    padding: 6px 10px;
     selection-background-color: #2563EB;
 }
+QLineEdit:focus, QPlainTextEdit:focus, QTextEdit:focus {
+    border: 1px solid #60A5FA;
+}
+QComboBox QAbstractItemView {
+    background-color: #1E293B;
+    color: #F3F4F6;
+    selection-background-color: #2563EB;
+    border: 1px solid #334155;
+    border-radius: 4px;
+}
+QComboBox::drop-down {
+    border: none;
+    padding-right: 6px;
+}
+
+/* ── Onglets ── */
 QTabWidget::pane {
     border: none;
 }
 QTabBar::tab {
-    background-color: #1F2937;
-    color: #9CA3AF;
-    border: 1px solid #374151;
+    background-color: #1E293B;
+    color: #94A3B8;
+    border: 1px solid #334155;
     border-bottom: none;
-    border-top-left-radius: 6px;
-    border-top-right-radius: 6px;
-    padding: 7px 14px;
+    border-top-left-radius: 8px;
+    border-top-right-radius: 8px;
+    padding: 8px 16px;
     margin-right: 3px;
     font-weight: 600;
+}
+QTabBar::tab:hover {
+    color: #E2E8F0;
+    background-color: #263548;
 }
 QTabBar::tab:selected {
     background-color: #2563EB;
     color: #FFFFFF;
+}
+
+/* ── Dialogue ── */
+QDialog {
+    background-color: #1E293B;
+}
+
+/* ── Barre d'état ── */
+QStatusBar {
+    background-color: #0B1120;
+    color: #94A3B8;
+    font-size: 12px;
+    border-top: 1px solid #1E293B;
+}
+
+/* ── Scrollbars ── */
+QScrollBar:vertical {
+    background: #0F172A;
+    width: 8px;
+    border-radius: 4px;
+}
+QScrollBar::handle:vertical {
+    background: #334155;
+    border-radius: 4px;
+    min-height: 30px;
+}
+QScrollBar::handle:vertical:hover {
+    background: #475569;
+}
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
+    height: 0;
 }
 """
 
@@ -173,7 +283,7 @@ class MainWindow(QMainWindow):
         self._current_run: Optional[VideoRun] = None
         self._runs_by_id: dict[int, VideoRun] = {}
 
-        self.setWindowTitle("RunNote & CutSheet (V2) — Application locale")
+        self.setWindowTitle("🎮 RunNote & CutSheet V2")
         self.resize(1280, 760)
         self.setStyleSheet(APP_STYLESHEET)
 
@@ -250,16 +360,12 @@ class MainWindow(QMainWindow):
 
         # Barre d'état en bas de la fenêtre
         self._app_status_bar = QStatusBar(self)
-        self._app_status_bar.setStyleSheet(
-            "QStatusBar { background-color: #0F172A; color: #9CA3AF; font-size: 12px; "
-            "border-top: 1px solid #1E293B; }"
-        )
         self.setStatusBar(self._app_status_bar)
         self._status_runs_label = QLabel("", self._app_status_bar)
         self._status_shortcut_label = QLabel(
-            "Espace : Lire/Pause  ·  M : Marqueur rapide", self._app_status_bar
+            "⌨  Espace : Lire/Pause  ·  M : Marqueur rapide", self._app_status_bar
         )
-        self._status_shortcut_label.setStyleSheet("color: #6B7280;")
+        self._status_shortcut_label.setStyleSheet("color: #64748B; font-size: 11px;")
         self._app_status_bar.addWidget(self._status_runs_label, stretch=1)
         self._app_status_bar.addPermanentWidget(self._status_shortcut_label)
 
@@ -270,29 +376,29 @@ class MainWindow(QMainWindow):
         layout.setContentsMargins(12, 12, 12, 12)
         layout.setSpacing(8)
 
-        title = QLabel("Bibliothèque des runs", panel)
+        title = QLabel("📂  Bibliothèque des runs", panel)
         title.setObjectName("SectionTitle")
         layout.addWidget(title)
 
-        self._import_btn = QPushButton("+ Importer une vidéo", panel)
+        self._import_btn = QPushButton("＋  Importer une vidéo", panel)
         layout.addWidget(self._import_btn)
 
         self._runs_list = QListWidget(panel)
         layout.addWidget(self._runs_list, stretch=1)
 
         actions_row1 = QHBoxLayout()
-        self._rename_btn = QPushButton("Renommer (alias)", panel)
+        self._rename_btn = QPushButton("✏️ Renommer", panel)
         self._rename_btn.setObjectName("SecondaryBtn")
-        self._relocate_btn = QPushButton("Relocaliser", panel)
+        self._relocate_btn = QPushButton("📁 Relocaliser", panel)
         self._relocate_btn.setObjectName("WarningBtn")
         actions_row1.addWidget(self._rename_btn)
         actions_row1.addWidget(self._relocate_btn)
         layout.addLayout(actions_row1)
 
         actions_row2 = QHBoxLayout()
-        self._refresh_btn = QPushButton("Vérifier fichiers", panel)
+        self._refresh_btn = QPushButton("🔄 Vérifier", panel)
         self._refresh_btn.setObjectName("SecondaryBtn")
-        self._remove_btn = QPushButton("Retirer de l'app", panel)
+        self._remove_btn = QPushButton("🗑️ Retirer", panel)
         self._remove_btn.setObjectName("DangerBtn")
         actions_row2.addWidget(self._refresh_btn)
         actions_row2.addWidget(self._remove_btn)

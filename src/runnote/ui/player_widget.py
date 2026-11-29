@@ -110,38 +110,64 @@ class VideoPlayerWidget(QWidget):
     def _build_ui(self) -> None:
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(8)
+        layout.setSpacing(6)
 
         layout.addWidget(self._video_stack, stretch=1)
 
         # Barre de progression + timecode
         timeline_row = QHBoxLayout()
+        timeline_row.setSpacing(8)
         self._position_slider = QSlider(Qt.Horizontal, self)
         self._position_slider.setRange(0, 0)
         self._position_slider.setFocusPolicy(Qt.NoFocus)
+        self._position_slider.setObjectName("TimelineSlider")
         self._time_label = QLabel("00:00 / 00:00", self)
         self._time_label.setMinimumWidth(115)
         self._time_label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        self._time_label.setStyleSheet("color: #93C5FD; font-size: 12px; font-weight: 600; font-family: 'Consolas', monospace;")
 
         timeline_row.addWidget(self._position_slider, stretch=1)
         timeline_row.addWidget(self._time_label)
         layout.addLayout(timeline_row)
 
-        # Boutons de contrôle et volume
-        controls_row = QHBoxLayout()
-        self._play_pause_btn = QPushButton("Lire", self)
-        self._stop_btn = QPushButton("Stop", self)
-        self._back_5s_btn = QPushButton("-5 s", self)
-        self._fwd_5s_btn = QPushButton("+5 s", self)
+        # Rangée 1 : boutons de transport
+        transport_row = QHBoxLayout()
+        transport_row.setSpacing(4)
+        self._play_pause_btn = QPushButton("▶  Lire", self)
+        self._play_pause_btn.setObjectName("PlayBtn")
+        self._stop_btn = QPushButton("■  Stop", self)
+        self._stop_btn.setObjectName("SecondaryBtn")
+        self._back_5s_btn = QPushButton("⟲ −5s", self)
+        self._back_5s_btn.setObjectName("SecondaryBtn")
+        self._fwd_5s_btn = QPushButton("⟳ +5s", self)
+        self._fwd_5s_btn.setObjectName("SecondaryBtn")
 
         for btn in (self._play_pause_btn, self._stop_btn, self._back_5s_btn, self._fwd_5s_btn):
             btn.setFocusPolicy(Qt.NoFocus)
 
+        self._status_label = QLabel("", self)
+        self._status_label.setObjectName("MutedText")
+
+        transport_row.addWidget(self._play_pause_btn)
+        transport_row.addWidget(self._stop_btn)
+        transport_row.addWidget(self._back_5s_btn)
+        transport_row.addWidget(self._fwd_5s_btn)
+        transport_row.addSpacing(6)
+        transport_row.addWidget(self._status_label, stretch=1)
+        layout.addLayout(transport_row)
+
+        # Rangée 2 : vitesse + volume (sur une ligne séparée pour éviter le débordement)
+        settings_row = QHBoxLayout()
+        settings_row.setSpacing(6)
+
         # Contrôle de vitesse de lecture (Priorité 2 du cahier de charge)
+        speed_label = QLabel("⚡ Vitesse :", self)
+        speed_label.setObjectName("MutedText")
         self._speed_combo = QComboBox(self)
         self._speed_combo.setFocusPolicy(Qt.NoFocus)
         self._speed_combo.setToolTip("Vitesse de lecture")
         self._speed_combo.setMinimumWidth(72)
+        self._speed_combo.setMaximumWidth(80)
         _SPEED_OPTIONS = [
             ("0.25×", 0.25),
             ("0.5×", 0.5),
@@ -155,35 +181,31 @@ class VideoPlayerWidget(QWidget):
             self._speed_combo.addItem(label, rate)
         self._speed_combo.setCurrentIndex(3)  # 1× par défaut
 
-        self._status_label = QLabel("", self)
-        self._status_label.setObjectName("MutedText")
-
-        self._volume_label = QLabel("Volume : 80 %", self)
-        self._volume_label.setMinimumWidth(92)
+        self._volume_icon_label = QLabel("🔊", self)
+        self._volume_label = QLabel("80 %", self)
+        self._volume_label.setMinimumWidth(36)
         self._volume_label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        self._volume_label.setStyleSheet("color: #93C5FD; font-size: 12px; font-weight: 600;")
 
         self._volume_slider = QSlider(Qt.Horizontal, self)
         self._volume_slider.setRange(0, 100)
         self._volume_slider.setSingleStep(1)
         self._volume_slider.setPageStep(5)
         self._volume_slider.setValue(80)
-        self._volume_slider.setMaximumWidth(120)
+        self._volume_slider.setMinimumWidth(80)
+        self._volume_slider.setMaximumWidth(140)
         self._volume_slider.setFocusPolicy(Qt.StrongFocus)
         self._volume_slider.setToolTip(
             "Volume audio (cliquez sur la barre puis flèches gauche/droite : ±1 %)"
         )
 
-        controls_row.addWidget(self._play_pause_btn)
-        controls_row.addWidget(self._stop_btn)
-        controls_row.addWidget(self._back_5s_btn)
-        controls_row.addWidget(self._fwd_5s_btn)
-        controls_row.addSpacing(4)
-        controls_row.addWidget(self._speed_combo)
-        controls_row.addSpacing(4)
-        controls_row.addWidget(self._status_label, stretch=1)
-        controls_row.addWidget(self._volume_label)
-        controls_row.addWidget(self._volume_slider)
-        layout.addLayout(controls_row)
+        settings_row.addWidget(speed_label)
+        settings_row.addWidget(self._speed_combo)
+        settings_row.addStretch(1)
+        settings_row.addWidget(self._volume_icon_label)
+        settings_row.addWidget(self._volume_slider)
+        settings_row.addWidget(self._volume_label)
+        layout.addLayout(settings_row)
 
     def _connect_signals(self) -> None:
         self._play_pause_btn.clicked.connect(self.toggle_play_pause)
@@ -413,7 +435,14 @@ class VideoPlayerWidget(QWidget):
 
     def _on_volume_changed(self, value: int) -> None:
         self._audio_output.setVolume(value / 100.0)
-        self._volume_label.setText(f"Volume : {value} %")
+        self._volume_label.setText(f"{value} %")
+        # Mise à jour de l'icône volume selon le niveau
+        if value == 0:
+            self._volume_icon_label.setText("🔇")
+        elif value < 40:
+            self._volume_icon_label.setText("🔉")
+        else:
+            self._volume_icon_label.setText("🔊")
 
     def _on_speed_changed(self, _index: int) -> None:
         """Applique la vitesse de lecture sélectionnée par l'utilisateur."""
@@ -462,11 +491,11 @@ class VideoPlayerWidget(QWidget):
 
     def _on_state_changed(self, state: QMediaPlayer.PlaybackState) -> None:
         if state == QMediaPlayer.PlayingState:
-            self._play_pause_btn.setText("Pause")
+            self._play_pause_btn.setText("⏸  Pause")
             if not self._awaiting_preview_frame:
                 self._video_stack.setCurrentWidget(self._video_widget)
         elif state == QMediaPlayer.PausedState:
-            self._play_pause_btn.setText("Lire")
+            self._play_pause_btn.setText("▶  Lire")
             self._show_paused_frame()
             if not self._awaiting_preview_frame:
                 if self._suppress_pause_save:
@@ -474,7 +503,7 @@ class VideoPlayerWidget(QWidget):
                 else:
                     self.playback_paused.emit(self.current_time_seconds())
         else:
-            self._play_pause_btn.setText("Lire")
+            self._play_pause_btn.setText("▶  Lire")
 
     def _on_media_status_changed(self, status: QMediaPlayer.MediaStatus) -> None:
         if status in (QMediaPlayer.LoadingMedia, QMediaPlayer.BufferingMedia):
