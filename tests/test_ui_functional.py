@@ -10,7 +10,7 @@ from unittest.mock import patch
 from PySide6.QtCore import QBuffer, QIODevice, Qt
 from PySide6.QtGui import QColor, QImage
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QScrollArea
 
 SRC_DIR = Path(__file__).resolve().parent.parent / "src"
 if str(SRC_DIR) not in sys.path:
@@ -236,6 +236,19 @@ class TestUIFunctional(unittest.TestCase):
         assert saved is not None
         self.assertEqual(saved.category, "Glitchless")
         self.assertEqual(saved.notes, "Test note malgré fichier invalide")
+
+        # Vérifie que le panneau Fiche & Export reste scrollable à taille minimale (1080×680)
+        self.win.resize(1080, 680)
+        self.win.show()
+        self.win._right_tabs.setCurrentIndex(1)
+        self.app.processEvents()
+        scroll = self.win.findChild(QScrollArea, "SummaryScroll")
+        assert scroll is not None
+        sb = scroll.verticalScrollBar()
+        self.assertGreater(sb.maximum(), 0)
+        sb.setValue(sb.maximum())
+        self.app.processEvents()
+        self.assertTrue(summary._restore_btn.isVisible())
 
     def test_double_click_rename_triggers_dialog(self) -> None:
         video = self.tmp_path / "rename_test.avi"

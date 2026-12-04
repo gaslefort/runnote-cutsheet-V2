@@ -60,7 +60,7 @@ class RunSummaryPanelWidget(QFrame):
         layout.setContentsMargins(12, 12, 12, 12)
         layout.setSpacing(10)
 
-        title = QLabel("📊  Fiche de synthèse", self)
+        title = QLabel("Fiche de synthèse", self)
         title.setObjectName("SectionTitle")
         layout.addWidget(title)
 
@@ -109,7 +109,7 @@ class RunSummaryPanelWidget(QFrame):
         layout.addWidget(self._notes_edit, stretch=1)
 
         save_row = QHBoxLayout()
-        self._save_btn = QPushButton("💾  Enregistrer la fiche", self)
+        self._save_btn = QPushButton("Enregistrer la fiche", self)
         self._save_btn.setFocusPolicy(Qt.NoFocus)
         self._save_btn.setToolTip("Enregistrer les modifications de la fiche dans SQLite")
         self._save_status_label = QLabel("", self)
@@ -121,15 +121,15 @@ class RunSummaryPanelWidget(QFrame):
         layout.addWidget(self._divider())
 
         # Zone Export JSON / Markdown
-        export_title = QLabel("📤  Exporter cette run", self)
+        export_title = QLabel("Exporter cette run", self)
         export_title.setObjectName("SectionTitle")
         layout.addWidget(export_title)
 
         export_row = QHBoxLayout()
-        self._export_json_btn = QPushButton("{ } JSON...", self)
+        self._export_json_btn = QPushButton("JSON...", self)
         self._export_json_btn.setObjectName("SecondaryBtn")
         self._export_json_btn.setToolTip("Exporter la run et ses marqueurs en JSON structuré")
-        self._export_md_btn = QPushButton("📝 Markdown...", self)
+        self._export_md_btn = QPushButton("Markdown...", self)
         self._export_md_btn.setObjectName("SecondaryBtn")
         self._export_md_btn.setToolTip("Exporter la run et ses marqueurs en Markdown lisible")
         for btn in (self._export_json_btn, self._export_md_btn):
@@ -141,15 +141,15 @@ class RunSummaryPanelWidget(QFrame):
         layout.addWidget(self._divider())
 
         # Zone Sauvegarde / Restauration SQLite (toujours active même si aucune run ouverte)
-        backup_title = QLabel("💾  Base de données locale", self)
+        backup_title = QLabel("Base de données locale", self)
         backup_title.setObjectName("SectionTitle")
         layout.addWidget(backup_title)
 
         backup_row = QHBoxLayout()
-        self._backup_btn = QPushButton("⬇ Sauvegarder...", self)
+        self._backup_btn = QPushButton("Sauvegarder...", self)
         self._backup_btn.setObjectName("SecondaryBtn")
         self._backup_btn.setToolTip("Créer une copie de sauvegarde de la base SQLite locale")
-        self._restore_btn = QPushButton("⬆ Restaurer...", self)
+        self._restore_btn = QPushButton("Restaurer...", self)
         self._restore_btn.setObjectName("WarningBtn")
         self._restore_btn.setToolTip("Restaurer une sauvegarde SQLite (les vidéos disque restent intactes)")
         for btn in (self._backup_btn, self._restore_btn):

@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Optional
 
 from PySide6.QtCore import Qt, QTimer, QUrl, Signal
-from PySide6.QtGui import QColor, QFont, QImage, QPainter, QPaintEvent, QPalette, QPixmap
+from PySide6.QtGui import QColor, QImage, QPainter, QPaintEvent, QPalette, QPixmap
 from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer, QVideoFrame
 from PySide6.QtMultimediaWidgets import QVideoWidget
 from PySide6.QtWidgets import (
@@ -52,16 +52,6 @@ class _PausedFrameWidget(QWidget):
             x = (self.width() - scaled.width()) // 2
             y = (self.height() - scaled.height()) // 2
             painter.drawPixmap(x, y, scaled)
-        else:
-            painter.setPen(QColor("#475569"))
-            font = QFont(self.font())
-            font.setPointSizeF(max(11.0, self.font().pointSizeF() + 1.0))
-            painter.setFont(font)
-            painter.drawText(
-                self.rect(),
-                Qt.AlignCenter,
-                "Aucune vidéo chargée\nImportez ou sélectionnez une run dans la bibliothèque",
-            )
 
 
 class VideoPlayerWidget(QWidget):
@@ -503,11 +493,11 @@ class VideoPlayerWidget(QWidget):
 
     def _on_state_changed(self, state: QMediaPlayer.PlaybackState) -> None:
         if state == QMediaPlayer.PlayingState:
-            self._play_pause_btn.setText("⏸  Pause")
+            self._play_pause_btn.setText("Pause")
             if not self._awaiting_preview_frame:
                 self._video_stack.setCurrentWidget(self._video_widget)
         elif state == QMediaPlayer.PausedState:
-            self._play_pause_btn.setText("▶  Lire")
+            self._play_pause_btn.setText("Lire")
             self._show_paused_frame()
             if not self._awaiting_preview_frame:
                 if self._suppress_pause_save:
@@ -515,7 +505,7 @@ class VideoPlayerWidget(QWidget):
                 else:
                     self.playback_paused.emit(self.current_time_seconds())
         else:
-            self._play_pause_btn.setText("▶  Lire")
+            self._play_pause_btn.setText("Lire")
 
     def _on_media_status_changed(self, status: QMediaPlayer.MediaStatus) -> None:
         if status in (QMediaPlayer.LoadingMedia, QMediaPlayer.BufferingMedia):

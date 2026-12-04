@@ -145,7 +145,7 @@ class MarkerPanelWidget(QFrame):
         layout.setSpacing(8)
 
         header_row = QHBoxLayout()
-        title = QLabel("📍  Marqueurs temporels", self)
+        title = QLabel("Marqueurs temporels", self)
         title.setObjectName("SectionTitle")
         self._count_label = QLabel("0", self)
         self._count_label.setObjectName("CountPill")
@@ -162,7 +162,7 @@ class MarkerPanelWidget(QFrame):
         header_row.addWidget(self._filter_combo)
         layout.addLayout(header_row)
 
-        self._add_btn = QPushButton("＋  Marqueur à l'instant courant", self)
+        self._add_btn = QPushButton("+ Marqueur à l'instant courant", self)
         self._add_btn.setFocusPolicy(Qt.NoFocus)
         self._add_btn.setToolTip("Ajouter un marqueur au timecode courant (raccourci : M)")
         layout.addWidget(self._add_btn)
@@ -192,10 +192,10 @@ class MarkerPanelWidget(QFrame):
 
         # Boutons Modifier / Supprimer
         actions_row = QHBoxLayout()
-        self._edit_btn = QPushButton("✏️ Modifier", self)
+        self._edit_btn = QPushButton("Modifier", self)
         self._edit_btn.setObjectName("SecondaryBtn")
         self._edit_btn.setToolTip("Modifier le marqueur sélectionné (double-clic)")
-        self._delete_btn = QPushButton("🗑️ Supprimer", self)
+        self._delete_btn = QPushButton("Supprimer", self)
         self._delete_btn.setObjectName("DangerBtn")
         self._delete_btn.setToolTip("Supprimer le marqueur sélectionné")
         for btn in (self._edit_btn, self._delete_btn):
