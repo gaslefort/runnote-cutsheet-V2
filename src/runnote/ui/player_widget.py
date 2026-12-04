@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..models import format_seconds
+from .icon import build_app_icon
 
 
 class _PausedFrameWidget(QWidget):
@@ -64,7 +65,12 @@ class _FullscreenVideoWindow(QWidget):
 
     def __init__(self) -> None:
         super().__init__(None, Qt.Window)
-        self.setWindowTitle("RunNote & CutSheet — Plein écran")
+        self.setWindowTitle("RunNote & CutSheet V2 — Plein écran")
+        self.setWindowIcon(
+            QApplication.windowIcon()
+            if not QApplication.windowIcon().isNull()
+            else build_app_icon()
+        )
         self.setStyleSheet("background-color: #000000;")
         self._layout = QVBoxLayout(self)
         self._layout.setContentsMargins(0, 0, 0, 0)

@@ -35,6 +35,7 @@ from PySide6.QtWidgets import (
 from ..models import VideoRun
 from ..services import ExportBackupService, MarkerService, RunService
 from .delegates import RUN_OBJECT_ROLE, RunItemDelegate
+from .icon import build_app_icon
 from .marker_panel import MarkerPanelWidget
 from .player_widget import VideoPlayerWidget
 from .summary_panel import RunSummaryPanelWidget
@@ -413,7 +414,8 @@ class MainWindow(QMainWindow):
         self._current_run: Optional[VideoRun] = None
         self._runs_by_id: dict[int, VideoRun] = {}
 
-        self.setWindowTitle("RunNote & CutSheet V2 — Analyse locale de runs")
+        self.setWindowTitle("RunNote & CutSheet V2")
+        self.setWindowIcon(build_app_icon())
         self.resize(1280, 780)
         self.setMinimumSize(1080, 680)
         self.setStyleSheet(APP_STYLESHEET)
@@ -486,8 +488,6 @@ class MainWindow(QMainWindow):
         root_layout.setContentsMargins(12, 12, 12, 12)
         root_layout.setSpacing(10)
 
-        root_layout.addWidget(self._build_top_bar())
-
         splitter = QSplitter(Qt.Horizontal, self)
         splitter.setChildrenCollapsible(False)
         root_layout.addWidget(splitter, stretch=1)
@@ -536,30 +536,6 @@ class MainWindow(QMainWindow):
         self._status_shortcut_label.setStyleSheet("color: #64748B; font-size: 11px;")
         self._app_status_bar.addWidget(self._status_runs_label, stretch=1)
         self._app_status_bar.addPermanentWidget(self._status_shortcut_label)
-
-    def _build_top_bar(self) -> QFrame:
-        bar = QFrame(self)
-        bar.setObjectName("TopBar")
-        layout = QHBoxLayout(bar)
-        layout.setContentsMargins(14, 8, 14, 8)
-        layout.setSpacing(10)
-
-        title = QLabel("RunNote & CutSheet", bar)
-        title.setObjectName("AppTitle")
-        version = QLabel("V2", bar)
-        version.setObjectName("VersionPill")
-        subtitle = QLabel("Analyse de runs et cuts", bar)
-        subtitle.setObjectName("AppSubtitle")
-
-        layout.addWidget(title)
-        layout.addWidget(version)
-        layout.addWidget(subtitle)
-        layout.addStretch(1)
-
-        local_badge = QLabel("Base locale", bar)
-        local_badge.setObjectName("LocalPill")
-        layout.addWidget(local_badge)
-        return bar
 
     def _build_library_panel(self) -> QFrame:
         panel = QFrame(self)

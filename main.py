@@ -13,6 +13,7 @@ if str(SRC_DIR) not in sys.path:
 
 from runnote.database import SQLiteRepository  # noqa: E402
 from runnote.services import ExportBackupService, MarkerService, RunService  # noqa: E402
+from runnote.ui.icon import build_app_icon  # noqa: E402
 from runnote.ui.main_window import MainWindow  # noqa: E402
 
 
@@ -26,6 +27,7 @@ def main() -> int:
 
     app = QApplication(sys.argv)
     app.setApplicationName("RunNote & CutSheet V2")
+    app.setWindowIcon(build_app_icon())
 
     window = MainWindow(run_service, marker_service, export_service)
     window.show()
