@@ -43,7 +43,7 @@ la barre d'état affiche le nombre de vidéos et de marqueurs.
 2. Sélectionner une vidéo locale (ex. `2026-11-28_19-27-58.mkv`).
 3. Saisir l'alias virtuel `PB 12` et valider.
 4. Montrer le panneau « Fichier d'origine sur disque » et le chemin complet.
-5. Double-cliquer sur la run puis cliquer sur **« Renommer »** pour changer l'alias.
+5. Double-cliquer sur la run (ou cliquer sur **« Renommer »**) pour ouvrir la boîte de dialogue et changer l'alias.
 
 **Résultat attendu :**
 - La run apparaît avec l'alias `PB 12` et l'indicateur `[OK]`.
@@ -199,9 +199,9 @@ s'affiche, sans fermeture ni plantage de l'application.
    ```powershell
    .\.venv\Scripts\python.exe -m unittest discover -s tests -v
    ```
-3. Montrer le résumé final : **19 tests, OK**.
+3. Montrer le résumé final : **21 tests, OK**.
 
-**Résultat attendu :** 7 tests de modèles, 8 tests de base/services, 4 tests UI fonctionnels.
+**Résultat attendu :** 8 tests de modèles, 8 tests de base/services, 5 tests UI fonctionnels.
 Les avertissements FFmpeg en console sont normaux et sans impact.
 
 **Point du cahier des charges :** étape 4 — tests unitaires, d'intégration et fonctionnels.
@@ -224,7 +224,7 @@ Les avertissements FFmpeg en console sont normaux et sans impact.
 - [ ] Tous les scénarios ci-dessus ont été filmés ou montrés en direct.
 - [ ] Les captures/vidéos ne contiennent aucune donnée personnelle sensible.
 - [ ] La démonstration dure entre 6 et 8 minutes.
-- [ ] Les 19 tests automatisés passent (`OK`).
+- [ ] Les 21 tests automatisés passent (`OK`).
 - [ ] Le dépôt GitHub est à jour et accessible.
 - [ ] Les diapositives « Démonstration », « Tests », « Déploiement » et « Perspectives »
       sont prêtes pour la soutenance.

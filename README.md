@@ -39,7 +39,7 @@ Elle permet de :
 | 💾 Backup & Restauration | Copie sécurisée de la base SQLite avec validation d'intégrité |
 | 🔄 Relocalisation | Détection automatique des vidéos déplacées + pointage vers le nouvel emplacement |
 | ⏱️ Reprise de lecture | Mémorisation automatique de la dernière position par vidéo |
-| 🧪 Suite de tests | 19 tests automatisés (unitaires, services, UI fonctionnels) |
+| 🧪 Suite de tests | 21 tests automatisés (unitaires, services, UI fonctionnels) |
 
 ---
 
@@ -85,18 +85,22 @@ runnote-cutsheetV2/
 │       ├── services.py              # Logique métier (RunService, MarkerService, ExportBackupService)
 │       └── ui/
 │           ├── __init__.py
-│           ├── main_window.py       # Fenêtre principale et bibliothèque des runs
-│           ├── player_widget.py     # Lecteur vidéo intégré (QMediaPlayer + QVideoWidget)
-│           ├── marker_panel.py      # Panneau des marqueurs temporels interactifs
-│           └── summary_panel.py     # Fiche de synthèse, exports et backup/restauration
+│           ├── delegates.py             # Délégués de rendu personnalisé (runs, marqueurs)
+│           ├── main_window.py           # Fenêtre principale et bibliothèque des runs
+│           ├── player_widget.py         # Lecteur vidéo intégré (QMediaPlayer + QVideoWidget)
+│           ├── marker_panel.py          # Panneau des marqueurs temporels interactifs
+│           └── summary_panel.py         # Fiche de synthèse, exports et backup/restauration
 ├── tests/
 │   ├── __init__.py
 │   ├── test_models.py               # Tests unitaires des modèles et helpers
 │   ├── test_database_and_services.py # Tests des services et de la base SQLite
 │   └── test_ui_functional.py        # Tests fonctionnels de l'interface graphique
+├── RunNote_CutSheet_Presentation.pptx # Support de présentation (soutenance)
+├── RunNote___CutSheet_V2.pdf        # Dossier / cahier des charges compilé (PDF)
 └── docs/
     ├── cahier_des_charges.tex        # Source LaTeX du cahier de charge
     ├── conception_uml.md             # Documentation de la conception UML
+    ├── demo_tests.md                 # Script de démonstration et checklist soutenance
     ├── tests_documentation.md        # Catalogue des tests et plan de tests manuels
     └── uml/
         ├── 01_use_case_global.puml   # Diagramme de cas d'utilisation global
@@ -163,12 +167,12 @@ l'interface graphique :
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-**Résultat attendu :** 19 tests, tous `OK`.
+**Résultat attendu :** 21 tests, tous `OK`.
 
 Les tests incluent :
-- **7 tests unitaires** — modèles de données, helpers de timecode, vérification de fichiers
+- **8 tests unitaires** — modèles de données, helpers de timecode, formatage de dates ISO, vérification de fichiers
 - **8 tests de services** — CRUD SQLite, migrations, comptage/filtrage SQL, WAL/index, exports, backup/restauration
-- **4 tests fonctionnels UI** — état vide, compteurs temps réel, reprise de lecture, seek par marqueur, volume, gestion
+- **5 tests fonctionnels UI** — état vide, renommage double-clic, compteurs temps réel, reprise de lecture, seek par marqueur, volume, gestion
   d'erreurs multimédia
 
 > **Note :** Les messages en rouge/jaune affichés dans la console lors des tests
@@ -197,7 +201,8 @@ description optionnelle. Cliquez sur un marqueur dans la liste pour sauter direc
 
 ### Rédiger la fiche de synthèse
 Dans l'onglet **« Fiche & Export »**, renseignez la date, la catégorie, le temps réalisé,
-le statut et vos notes d'analyse. Les données sont sauvegardées immédiatement en SQLite.
+le statut et vos notes d'analyse. Cliquez sur **« Enregistrer la fiche »** (la fiche est aussi
+sauvegardée automatiquement lors du changement de run ou à la fermeture de l'application).
 
 ### Exporter et sauvegarder
 - **Export JSON / Markdown** : génère un fichier structuré contenant la fiche et tous

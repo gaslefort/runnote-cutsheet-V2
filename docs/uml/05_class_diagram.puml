@@ -150,6 +150,8 @@ package "Présentation (UI PySide6)" {
     class MarkerPanelWidget <<UI>> {
         - marker_service : MarkerService
         - current_run : VideoRun
+        + <<signal>> seek_requested(seconds : float)
+        + <<signal>> markers_changed()
         + set_run(run : VideoRun) : void
         + refresh_markers(select_id : int) : void
         + open_add_marker_dialog() : void
@@ -162,6 +164,16 @@ package "Présentation (UI PySide6)" {
         + save_summary() : void
         + save_if_dirty() : void
         + discard_changes() : void
+    }
+
+    class RunItemDelegate <<UI>> {
+        + paint(painter, option, index) : void
+        + sizeHint(option, index) : QSize
+    }
+
+    class MarkerItemDelegate <<UI>> {
+        + paint(painter, option, index) : void
+        + sizeHint(option, index) : QSize
     }
 }
 
@@ -182,6 +194,8 @@ ExportBackupService ..> Marker : exporte
 MainWindow *-- "1" VideoPlayerWidget : intègre >
 MainWindow *-- "1" MarkerPanelWidget : intègre >
 MainWindow *-- "1" RunSummaryPanelWidget : intègre >
+MainWindow o-- "1" RunItemDelegate : délègue rendu >
+MarkerPanelWidget o-- "1" MarkerItemDelegate : délègue rendu >
 MainWindow --> RunService
 MainWindow --> MarkerService
 MainWindow --> ExportBackupService
