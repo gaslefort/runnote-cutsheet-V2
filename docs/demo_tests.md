@@ -199,9 +199,9 @@ s'affiche, sans fermeture ni plantage de l'application.
    ```powershell
    .\.venv\Scripts\python.exe -m unittest discover -s tests -v
    ```
-3. Montrer le résumé final : **21 tests, OK**.
+3. Montrer le résumé final : **22 tests, OK**.
 
-**Résultat attendu :** 8 tests de modèles, 8 tests de base/services, 5 tests UI fonctionnels.
+**Résultat attendu :** 8 tests de modèles, 8 tests de base/services, 6 tests UI fonctionnels.
 Les avertissements FFmpeg en console sont normaux et sans impact.
 
 **Point du cahier des charges :** étape 4 — tests unitaires, d'intégration et fonctionnels.
@@ -224,7 +224,7 @@ Les avertissements FFmpeg en console sont normaux et sans impact.
 - [ ] Tous les scénarios ci-dessus ont été filmés ou montrés en direct.
 - [ ] Les captures/vidéos ne contiennent aucune donnée personnelle sensible.
 - [ ] La démonstration dure entre 6 et 8 minutes.
-- [ ] Les 21 tests automatisés passent (`OK`).
+- [ ] Les 22 tests automatisés passent (`OK`).
 - [ ] Le dépôt GitHub est à jour et accessible.
 - [ ] Les diapositives « Démonstration », « Tests », « Déploiement » et « Perspectives »
       sont prêtes pour la soutenance.

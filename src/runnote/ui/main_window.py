@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
     QPlainTextEdit,
     QPushButton,
     QScrollArea,
+    QSlider,
     QSplitter,
     QStackedWidget,
     QStatusBar,
@@ -432,9 +433,10 @@ class MainWindow(QMainWindow):
             app.installEventFilter(self)
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
-        """Intercepte Espace pour Lire/Pause et M pour poser un marqueur rapide."""
+        """Intercepte Espace (Lire/Pause), F/Échap (Plein écran), flèches et M (marqueur)."""
         if event.type() == QEvent.KeyPress and not event.isAutoRepeat():
-            if self.isActiveWindow():
+            in_player_context = self.isActiveWindow() or self._player_widget.is_fullscreen()
+            if in_player_context:
                 focus = QApplication.focusWidget()
                 is_text_input = isinstance(
                     focus, (QLineEdit, QTextEdit, QPlainTextEdit, QAbstractSpinBox)
@@ -442,7 +444,25 @@ class MainWindow(QMainWindow):
                 if event.key() == Qt.Key_Space and not is_text_input:
                     self._player_widget.toggle_play_pause()
                     return True
-                if event.key() == Qt.Key_M and not is_text_input:
+                if event.key() == Qt.Key_F and not is_text_input:
+                    self._player_widget.toggle_fullscreen()
+                    return True
+                if event.key() == Qt.Key_Escape and self._player_widget.is_fullscreen():
+                    self._player_widget.exit_fullscreen()
+                    return True
+                if (
+                    event.key() in (Qt.Key_Left, Qt.Key_Right)
+                    and not is_text_input
+                    and not isinstance(focus, QSlider)
+                ):
+                    delta = -5.0 if event.key() == Qt.Key_Left else 5.0
+                    self._player_widget.step_seconds(delta)
+                    return True
+                if (
+                    event.key() == Qt.Key_M
+                    and not is_text_input
+                    and not self._player_widget.is_fullscreen()
+                ):
                     self._on_quick_add_marker()
                     return True
         return super().eventFilter(watched, event)
@@ -455,6 +475,7 @@ class MainWindow(QMainWindow):
         app = QApplication.instance()
         if app is not None:
             app.removeEventFilter(self)
+        self._player_widget.exit_fullscreen()
         self._player_widget.clear_video()
         super().closeEvent(event)
 
@@ -509,7 +530,8 @@ class MainWindow(QMainWindow):
         self.setStatusBar(self._app_status_bar)
         self._status_runs_label = QLabel("", self._app_status_bar)
         self._status_shortcut_label = QLabel(
-            "Espace : Lire/Pause  ·  M : Marqueur rapide", self._app_status_bar
+            "Espace : Lire/Pause  ·  F : Plein écran  ·  M : Marqueur rapide",
+            self._app_status_bar,
         )
         self._status_shortcut_label.setStyleSheet("color: #64748B; font-size: 11px;")
         self._app_status_bar.addWidget(self._status_runs_label, stretch=1)

@@ -3,13 +3,15 @@
 from pathlib import Path
 from typing import Optional
 
-from PySide6.QtCore import Qt, QTimer, QUrl, Signal
-from PySide6.QtGui import QColor, QImage, QPainter, QPaintEvent, QPalette, QPixmap
+from PySide6.QtCore import QEvent, QObject, Qt, QTimer, QUrl, Signal
+from PySide6.QtGui import QColor, QImage, QKeyEvent, QPainter, QPaintEvent, QPalette, QPixmap
 from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer, QVideoFrame
 from PySide6.QtMultimediaWidgets import QVideoWidget
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
+    QFrame,
+    QGridLayout,
     QHBoxLayout,
     QLabel,
     QPushButton,
@@ -54,13 +56,40 @@ class _PausedFrameWidget(QWidget):
             painter.drawPixmap(x, y, scaled)
 
 
+class _FullscreenVideoWindow(QWidget):
+    """Fenêtre dédiée au visionnage plein écran conservant le lecteur et ses contrôles."""
+
+    escape_requested = Signal()
+    closed_by_user = Signal()
+
+    def __init__(self) -> None:
+        super().__init__(None, Qt.Window)
+        self.setWindowTitle("RunNote & CutSheet — Plein écran")
+        self.setStyleSheet("background-color: #000000;")
+        self._layout = QVBoxLayout(self)
+        self._layout.setContentsMargins(0, 0, 0, 0)
+        self._layout.setSpacing(0)
+
+    def keyPressEvent(self, event: QKeyEvent) -> None:
+        if event.key() in (Qt.Key_Escape, Qt.Key_F) and not event.isAutoRepeat():
+            self.escape_requested.emit()
+            event.accept()
+            return
+        super().keyPressEvent(event)
+
+    def closeEvent(self, event) -> None:
+        self.closed_by_user.emit()
+        super().closeEvent(event)
+
+
 class VideoPlayerWidget(QWidget):
-    """Lecteur vidéo local autonome avec aperçu initial, maintien d'image en pause et gestion d'erreurs."""
+    """Lecteur vidéo local autonome avec contrôles intégrés style YouTube et plein écran."""
 
     playback_error = Signal(str)
     position_seconds_changed = Signal(float)
     playback_paused = Signal(float)
     playback_stopped = Signal()
+    fullscreen_changed = Signal(bool)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -68,6 +97,8 @@ class VideoPlayerWidget(QWidget):
         self._duration_ms = 0
         self._current_source_path: Optional[Path] = None
         self._has_error = False
+        self._is_fullscreen = False
+        self._fullscreen_window: Optional[_FullscreenVideoWindow] = None
 
         self._last_valid_frame: Optional[QVideoFrame] = None
         self._pending_initial_preview = False
@@ -81,14 +112,25 @@ class VideoPlayerWidget(QWidget):
         self._preview_timeout.setSingleShot(True)
         self._preview_timeout.timeout.connect(self._on_preview_timeout)
 
+        self._overlay_hide_timer = QTimer(self)
+        self._overlay_hide_timer.setSingleShot(True)
+        self._overlay_hide_timer.setInterval(2500)
+        self._overlay_hide_timer.timeout.connect(self._auto_hide_overlay)
+
         self._audio_output = QAudioOutput(self)
         self._audio_output.setVolume(0.8)
 
         self._media_player = QMediaPlayer(self)
         self._media_player.setAudioOutput(self._audio_output)
 
-        self._video_widget = QVideoWidget(self)
+        self._video_stage = QWidget(self)
+        self._video_stage.setObjectName("VideoStage")
+        self._video_stage.setMouseTracking(True)
+        self._video_stage.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+
+        self._video_widget = QVideoWidget(self._video_stage)
         self._video_widget.setMinimumHeight(340)
+        self._video_widget.setMouseTracking(True)
         self._video_widget.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         palette = self._video_widget.palette()
         palette.setColor(QPalette.ColorRole.Window, QColor("#0B111A"))
@@ -96,51 +138,156 @@ class VideoPlayerWidget(QWidget):
         self._video_widget.setPalette(palette)
         self._media_player.setVideoOutput(self._video_widget)
 
-        self._pause_canvas = _PausedFrameWidget(self)
+        self._pause_canvas = _PausedFrameWidget(self._video_stage)
+        self._pause_canvas.setMouseTracking(True)
         self._video_sink = self._video_widget.videoSink()
 
-        self._video_stack = QStackedWidget(self)
+        self._video_stack = QStackedWidget(self._video_stage)
+        self._video_stack.setMouseTracking(True)
         self._video_stack.addWidget(self._video_widget)
         self._video_stack.addWidget(self._pause_canvas)
 
         self._build_ui()
         self._connect_signals()
+        self._install_interaction_filters()
         self._set_controls_enabled(False)
 
     def _build_ui(self) -> None:
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(6)
+        self._root_layout = QVBoxLayout(self)
+        self._root_layout.setContentsMargins(0, 0, 0, 0)
+        self._root_layout.setSpacing(0)
 
-        layout.addWidget(self._video_stack, stretch=1)
+        stage_layout = QGridLayout(self._video_stage)
+        stage_layout.setContentsMargins(0, 0, 0, 0)
+        stage_layout.setSpacing(0)
+        stage_layout.addWidget(self._video_stack, 0, 0)
 
-        # Barre de progression + timecode
-        timeline_row = QHBoxLayout()
-        timeline_row.setSpacing(8)
-        self._position_slider = QSlider(Qt.Horizontal, self)
+        # Barre de contrôle superposée façon YouTube dans le cadre vidéo
+        self._controls_overlay = QFrame(self._video_stage)
+        self._controls_overlay.setObjectName("PlayerOverlay")
+        self._controls_overlay.setMouseTracking(True)
+        self._controls_overlay.setStyleSheet("""
+            QFrame#PlayerOverlay {
+                background: qlineargradient(
+                    x1: 0, y1: 0, x2: 0, y2: 1,
+                    stop: 0 rgba(11, 17, 26, 0),
+                    stop: 0.28 rgba(11, 17, 26, 185),
+                    stop: 1 rgba(11, 17, 26, 238)
+                );
+                border: none;
+            }
+            QLabel#OverlayMutedText {
+                color: #9BA3AF;
+                font-size: 12px;
+                background: transparent;
+            }
+            QPushButton#PlayBtn {
+                background-color: #238636;
+                color: #FFFFFF;
+                border: 1px solid transparent;
+                border-radius: 5px;
+                padding: 4px 12px;
+                font-size: 12px;
+                font-weight: 600;
+            }
+            QPushButton#PlayBtn:hover { background-color: #2EA043; }
+            QPushButton#PlayBtn:pressed { background-color: #1A7F37; }
+            QPushButton#PlayBtn:disabled {
+                background-color: rgba(33, 38, 45, 180);
+                color: #6E7681;
+                border-color: rgba(48, 54, 61, 160);
+            }
+            QPushButton#OverlayBtn {
+                background-color: rgba(33, 38, 45, 200);
+                color: #E6EDF3;
+                border: 1px solid rgba(255, 255, 255, 28);
+                border-radius: 5px;
+                padding: 4px 9px;
+                font-size: 12px;
+                font-weight: 600;
+            }
+            QPushButton#OverlayBtn:hover {
+                background-color: rgba(48, 54, 61, 230);
+                border-color: rgba(255, 255, 255, 55);
+            }
+            QPushButton#OverlayBtn:pressed {
+                background-color: rgba(22, 27, 34, 240);
+            }
+            QPushButton#OverlayBtn:disabled {
+                background-color: rgba(33, 38, 45, 130);
+                color: #6E7681;
+                border-color: rgba(48, 54, 61, 120);
+            }
+            QComboBox {
+                background-color: rgba(22, 27, 34, 220);
+                color: #E6EDF3;
+                border: 1px solid rgba(255, 255, 255, 32);
+                border-radius: 5px;
+                padding: 3px 6px;
+                font-size: 12px;
+            }
+            QComboBox QAbstractItemView {
+                background-color: #161B22;
+                color: #E6EDF3;
+                selection-background-color: #1F6FEB;
+            }
+            QSlider::groove:horizontal {
+                height: 5px;
+                background: rgba(255, 255, 255, 55);
+                border-radius: 2px;
+            }
+            QSlider::sub-page:horizontal {
+                background: #2F81F7;
+                border-radius: 2px;
+            }
+            QSlider::handle:horizontal {
+                background: #FFFFFF;
+                width: 12px;
+                height: 12px;
+                margin: -4px 0;
+                border-radius: 6px;
+            }
+            QSlider#TimelineSlider::groove:horizontal {
+                height: 5px;
+                background: rgba(255, 255, 255, 65);
+            }
+            QSlider#TimelineSlider::sub-page:horizontal {
+                background: #E11D48;
+            }
+            QSlider#TimelineSlider::handle:horizontal {
+                background: #F43F5E;
+                width: 13px;
+                height: 13px;
+                margin: -4px 0;
+                border-radius: 6px;
+            }
+        """)
+        overlay_layout = QVBoxLayout(self._controls_overlay)
+        overlay_layout.setContentsMargins(10, 14, 10, 8)
+        overlay_layout.setSpacing(5)
+
+        # Barre de progression pleine largeur en haut de l'overlay
+        self._position_slider = QSlider(Qt.Horizontal, self._controls_overlay)
         self._position_slider.setRange(0, 0)
         self._position_slider.setFocusPolicy(Qt.NoFocus)
         self._position_slider.setObjectName("TimelineSlider")
-        self._time_label = QLabel("00:00 / 00:00", self)
-        self._time_label.setMinimumWidth(115)
-        self._time_label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
-        self._time_label.setStyleSheet("color: #79C0FF; font-size: 12px; font-weight: 600; font-family: 'Consolas', monospace;")
+        self._position_slider.setToolTip(
+            "Timeline — cliquez ou glissez pour naviguer dans la vidéo"
+        )
+        self._position_slider.setAccessibleName("Timeline de lecture")
+        overlay_layout.addWidget(self._position_slider)
 
-        timeline_row.addWidget(self._position_slider, stretch=1)
-        timeline_row.addWidget(self._time_label)
-        layout.addLayout(timeline_row)
-
-        # Rangée 1 : boutons de transport
+        # Rangée 1 : transport + statut + timecode
         transport_row = QHBoxLayout()
         transport_row.setSpacing(4)
-        self._play_pause_btn = QPushButton("Lire", self)
+        self._play_pause_btn = QPushButton("Lire", self._controls_overlay)
         self._play_pause_btn.setObjectName("PlayBtn")
-        self._stop_btn = QPushButton("Stop", self)
-        self._stop_btn.setObjectName("SecondaryBtn")
-        self._back_5s_btn = QPushButton("-5 s", self)
-        self._back_5s_btn.setObjectName("SecondaryBtn")
-        self._fwd_5s_btn = QPushButton("+5 s", self)
-        self._fwd_5s_btn.setObjectName("SecondaryBtn")
+        self._stop_btn = QPushButton("Stop", self._controls_overlay)
+        self._stop_btn.setObjectName("OverlayBtn")
+        self._back_5s_btn = QPushButton("-5 s", self._controls_overlay)
+        self._back_5s_btn.setObjectName("OverlayBtn")
+        self._fwd_5s_btn = QPushButton("+5 s", self._controls_overlay)
+        self._fwd_5s_btn.setObjectName("OverlayBtn")
 
         for btn in (self._play_pause_btn, self._stop_btn, self._back_5s_btn, self._fwd_5s_btn):
             btn.setFocusPolicy(Qt.NoFocus)
@@ -149,12 +296,17 @@ class VideoPlayerWidget(QWidget):
         self._stop_btn.setToolTip("Arrêter la lecture et remettre la reprise à zéro")
         self._back_5s_btn.setToolTip("Reculer de 5 secondes")
         self._fwd_5s_btn.setToolTip("Avancer de 5 secondes")
-        self._position_slider.setToolTip(
-            "Timeline — cliquez ou glissez pour naviguer dans la vidéo"
+
+        self._status_label = QLabel("", self._controls_overlay)
+        self._status_label.setObjectName("OverlayMutedText")
+
+        self._time_label = QLabel("00:00 / 00:00", self._controls_overlay)
+        self._time_label.setMinimumWidth(100)
+        self._time_label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        self._time_label.setStyleSheet(
+            "color: #E6EDF3; font-size: 12px; font-weight: 600; "
+            "font-family: 'Consolas', monospace; background: transparent;"
         )
-        self._position_slider.setAccessibleName("Timeline de lecture")
-        self._status_label = QLabel("", self)
-        self._status_label.setObjectName("MutedText")
 
         transport_row.addWidget(self._play_pause_btn)
         transport_row.addWidget(self._stop_btn)
@@ -162,20 +314,20 @@ class VideoPlayerWidget(QWidget):
         transport_row.addWidget(self._fwd_5s_btn)
         transport_row.addSpacing(6)
         transport_row.addWidget(self._status_label, stretch=1)
-        layout.addLayout(transport_row)
+        transport_row.addWidget(self._time_label)
+        overlay_layout.addLayout(transport_row)
 
-        # Rangée 2 : vitesse + volume (sur une ligne séparée pour éviter le débordement)
+        # Rangée 2 : vitesse + volume + plein écran
         settings_row = QHBoxLayout()
         settings_row.setSpacing(6)
 
-        # Contrôle de vitesse de lecture (Priorité 2 du cahier de charge)
-        speed_label = QLabel("Vitesse", self)
-        speed_label.setObjectName("MutedText")
-        self._speed_combo = QComboBox(self)
+        speed_label = QLabel("Vitesse", self._controls_overlay)
+        speed_label.setObjectName("OverlayMutedText")
+        self._speed_combo = QComboBox(self._controls_overlay)
         self._speed_combo.setFocusPolicy(Qt.NoFocus)
         self._speed_combo.setToolTip("Vitesse de lecture")
-        self._speed_combo.setMinimumWidth(72)
-        self._speed_combo.setMaximumWidth(80)
+        self._speed_combo.setMinimumWidth(68)
+        self._speed_combo.setMaximumWidth(78)
         _SPEED_OPTIONS = [
             ("0.25×", 0.25),
             ("0.5×", 0.5),
@@ -189,23 +341,32 @@ class VideoPlayerWidget(QWidget):
             self._speed_combo.addItem(label, rate)
         self._speed_combo.setCurrentIndex(3)  # 1× par défaut
 
-        self._volume_caption_label = QLabel("Volume", self)
-        self._volume_caption_label.setObjectName("MutedText")
-        self._volume_label = QLabel("80 %", self)
+        self._volume_caption_label = QLabel("Volume", self._controls_overlay)
+        self._volume_caption_label.setObjectName("OverlayMutedText")
+        self._volume_label = QLabel("80 %", self._controls_overlay)
         self._volume_label.setMinimumWidth(36)
         self._volume_label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
-        self._volume_label.setStyleSheet("color: #8B949E; font-size: 12px; font-weight: 600;")
+        self._volume_label.setStyleSheet(
+            "color: #C9D1D9; font-size: 12px; font-weight: 600; background: transparent;"
+        )
 
-        self._volume_slider = QSlider(Qt.Horizontal, self)
+        self._volume_slider = QSlider(Qt.Horizontal, self._controls_overlay)
         self._volume_slider.setRange(0, 100)
         self._volume_slider.setSingleStep(1)
         self._volume_slider.setPageStep(5)
         self._volume_slider.setValue(80)
-        self._volume_slider.setMinimumWidth(80)
-        self._volume_slider.setMaximumWidth(140)
+        self._volume_slider.setMinimumWidth(72)
+        self._volume_slider.setMaximumWidth(120)
         self._volume_slider.setFocusPolicy(Qt.StrongFocus)
         self._volume_slider.setToolTip(
             "Volume audio (cliquez sur la barre puis flèches gauche/droite : ±1 %)"
+        )
+
+        self._fullscreen_btn = QPushButton("Plein écran", self._controls_overlay)
+        self._fullscreen_btn.setObjectName("OverlayBtn")
+        self._fullscreen_btn.setFocusPolicy(Qt.NoFocus)
+        self._fullscreen_btn.setToolTip(
+            "Basculer en plein écran (F ou double-clic sur la vidéo · Échap pour quitter)"
         )
 
         settings_row.addWidget(speed_label)
@@ -214,13 +375,19 @@ class VideoPlayerWidget(QWidget):
         settings_row.addWidget(self._volume_caption_label)
         settings_row.addWidget(self._volume_slider)
         settings_row.addWidget(self._volume_label)
-        layout.addLayout(settings_row)
+        settings_row.addWidget(self._fullscreen_btn)
+        overlay_layout.addLayout(settings_row)
+
+        stage_layout.addWidget(self._controls_overlay, 0, 0, Qt.AlignBottom)
+        self._controls_overlay.raise_()
+        self._root_layout.addWidget(self._video_stage)
 
     def _connect_signals(self) -> None:
         self._play_pause_btn.clicked.connect(self.toggle_play_pause)
         self._stop_btn.clicked.connect(self.stop)
         self._back_5s_btn.clicked.connect(lambda: self.step_seconds(-5.0))
         self._fwd_5s_btn.clicked.connect(lambda: self.step_seconds(5.0))
+        self._fullscreen_btn.clicked.connect(self.toggle_fullscreen)
 
         self._position_slider.sliderPressed.connect(self._on_slider_pressed)
         self._position_slider.sliderReleased.connect(self._on_slider_released)
@@ -235,6 +402,108 @@ class VideoPlayerWidget(QWidget):
         self._media_player.mediaStatusChanged.connect(self._on_media_status_changed)
         self._media_player.errorOccurred.connect(self._on_media_error)
         self._video_sink.videoFrameChanged.connect(self._on_video_frame_changed)
+
+    def _install_interaction_filters(self) -> None:
+        for w in (
+            self._video_stage,
+            self._video_stack,
+            self._video_widget,
+            self._pause_canvas,
+            self._controls_overlay,
+        ):
+            w.installEventFilter(self)
+
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
+        etype = event.type()
+        if etype in (QEvent.MouseMove, QEvent.Enter, QEvent.MouseButtonPress):
+            self._reveal_overlay()
+        elif etype == QEvent.Leave and not self._video_stage.underMouse():
+            self._schedule_overlay_hide()
+        elif etype == QEvent.MouseButtonDblClick and watched in (
+            self._video_widget,
+            self._pause_canvas,
+        ):
+            self.toggle_fullscreen()
+            return True
+        return super().eventFilter(watched, event)
+
+    def _reveal_overlay(self) -> None:
+        self._controls_overlay.setVisible(True)
+        self._controls_overlay.raise_()
+        self._schedule_overlay_hide()
+
+    def _schedule_overlay_hide(self) -> None:
+        if (
+            self._media_player.playbackState() == QMediaPlayer.PlayingState
+            and not self._awaiting_preview_frame
+            and not self._is_seeking
+            and not self._speed_combo.view().isVisible()
+        ):
+            self._overlay_hide_timer.start()
+        else:
+            self._overlay_hide_timer.stop()
+
+    def _auto_hide_overlay(self) -> None:
+        if (
+            self._media_player.playbackState() == QMediaPlayer.PlayingState
+            and not self._awaiting_preview_frame
+            and not self._is_seeking
+            and not self._controls_overlay.underMouse()
+            and not self._speed_combo.view().isVisible()
+        ):
+            self._controls_overlay.setVisible(False)
+
+    def is_fullscreen(self) -> bool:
+        """Indique si le lecteur vidéo est actuellement en plein écran."""
+        return self._is_fullscreen
+
+    def toggle_fullscreen(self) -> None:
+        """Bascule entre le mode intégré et le visionnage plein écran."""
+        if self._is_fullscreen:
+            self.exit_fullscreen()
+        else:
+            self.enter_fullscreen()
+
+    def enter_fullscreen(self) -> None:
+        """Affiche la vidéo et ses contrôles superposés en plein écran."""
+        if self._is_fullscreen:
+            return
+        if self._fullscreen_window is None:
+            self._fullscreen_window = _FullscreenVideoWindow()
+            self._fullscreen_window.escape_requested.connect(self.exit_fullscreen)
+            self._fullscreen_window.closed_by_user.connect(self._on_fullscreen_window_closed)
+
+        self._root_layout.removeWidget(self._video_stage)
+        self._fullscreen_window._layout.addWidget(self._video_stage)
+        self._video_stage.setParent(self._fullscreen_window)
+        self._is_fullscreen = True
+        self._fullscreen_btn.setText("Quitter")
+        self._fullscreen_window.showFullScreen()
+        self._reveal_overlay()
+        self.fullscreen_changed.emit(True)
+
+    def exit_fullscreen(self) -> None:
+        """Quitte le plein écran et replace le lecteur dans la fenêtre principale."""
+        if not self._is_fullscreen:
+            return
+        self._restore_stage_from_fullscreen()
+        if self._fullscreen_window is not None:
+            self._fullscreen_window.hide()
+        self.fullscreen_changed.emit(False)
+
+    def _on_fullscreen_window_closed(self) -> None:
+        if self._is_fullscreen:
+            self._restore_stage_from_fullscreen()
+            self.fullscreen_changed.emit(False)
+
+    def _restore_stage_from_fullscreen(self) -> None:
+        if self._fullscreen_window is not None:
+            self._fullscreen_window._layout.removeWidget(self._video_stage)
+        self._video_stage.setParent(self)
+        self._root_layout.addWidget(self._video_stage)
+        self._is_fullscreen = False
+        self._fullscreen_btn.setText("Plein écran")
+        self._reveal_overlay()
 
     def _set_controls_enabled(self, enabled: bool) -> None:
         for widget in (
@@ -355,6 +624,7 @@ class VideoPlayerWidget(QWidget):
 
     def clear_video(self) -> None:
         """Réinitialise le lecteur lorsqu'aucune vidéo valide n'est chargée."""
+        self.exit_fullscreen()
         self._cancel_preview_state()
         self._pending_initial_seek_ms = 0
         self._media_player.stop()
@@ -369,6 +639,7 @@ class VideoPlayerWidget(QWidget):
         self._update_time_label(0, 0)
         self._status_label.setText("")
         self._set_controls_enabled(False)
+        self._reveal_overlay()
 
     def is_playing(self) -> bool:
         """Indique si la lecture est actuellement active."""
@@ -431,6 +702,7 @@ class VideoPlayerWidget(QWidget):
 
     def _on_slider_pressed(self) -> None:
         self._is_seeking = True
+        self._overlay_hide_timer.stop()
 
     def _on_slider_moved(self, value_ms: int) -> None:
         self._update_time_label(value_ms, self._duration_ms)
@@ -441,6 +713,7 @@ class VideoPlayerWidget(QWidget):
         self._media_player.setPosition(target_ms)
         if self._media_player.playbackState() != QMediaPlayer.PlayingState:
             self._start_frame_preview(target_ms=target_ms)
+        self._schedule_overlay_hide()
 
     def _on_volume_changed(self, value: int) -> None:
         self._audio_output.setVolume(value / 100.0)
@@ -496,9 +769,11 @@ class VideoPlayerWidget(QWidget):
             self._play_pause_btn.setText("Pause")
             if not self._awaiting_preview_frame:
                 self._video_stack.setCurrentWidget(self._video_widget)
+                self._schedule_overlay_hide()
         elif state == QMediaPlayer.PausedState:
             self._play_pause_btn.setText("Lire")
             self._show_paused_frame()
+            self._reveal_overlay()
             if not self._awaiting_preview_frame:
                 if self._suppress_pause_save:
                     self._suppress_pause_save = False
@@ -506,6 +781,7 @@ class VideoPlayerWidget(QWidget):
                     self.playback_paused.emit(self.current_time_seconds())
         else:
             self._play_pause_btn.setText("Lire")
+            self._reveal_overlay()
 
     def _on_media_status_changed(self, status: QMediaPlayer.MediaStatus) -> None:
         if status in (QMediaPlayer.LoadingMedia, QMediaPlayer.BufferingMedia):
@@ -516,6 +792,7 @@ class VideoPlayerWidget(QWidget):
         elif status == QMediaPlayer.EndOfMedia:
             self._cancel_preview_state()
             self._status_label.setText("Fin de la vidéo")
+            self._reveal_overlay()
             self.playback_stopped.emit()
 
     def _on_media_error(self, error: QMediaPlayer.Error, error_string: str) -> None:
@@ -524,6 +801,7 @@ class VideoPlayerWidget(QWidget):
         self._status_label.setText("Erreur de lecture")
         detail = error_string.strip() or str(error)
         self._set_controls_enabled(False)
+        self._reveal_overlay()
         self.playback_error.emit(
             "Impossible de décoder ce fichier vidéo.\n"
             "Le fichier est peut-être corrompu ou utilise un codec non pris en charge.\n"

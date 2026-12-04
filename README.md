@@ -30,7 +30,7 @@ Elle permet de :
 
 | Fonctionnalité | Détail |
 |:---------------|:-------|
-| 🎥 Lecteur vidéo intégré | Play/Pause (touche Espace), timeline, volume, temps courant et durée totale |
+| 🎥 Lecteur vidéo intégré | Contrôles superposés style YouTube, Play/Pause (`Espace`), plein écran (`F` / double-clic), timeline, vitesse, volume |
 | 📝 Alias virtuels | Renommage dans l'application sans toucher au fichier disque |
 | 📍 Marqueurs temporels | CRUD complet, 5 types (Split, Reset, Clip, Effet, Autre), clic → seek vidéo |
 | 🔍 Filtrage des marqueurs | Par type via un menu déroulant |
@@ -39,7 +39,7 @@ Elle permet de :
 | 💾 Backup & Restauration | Copie sécurisée de la base SQLite avec validation d'intégrité |
 | 🔄 Relocalisation | Détection automatique des vidéos déplacées + pointage vers le nouvel emplacement |
 | ⏱️ Reprise de lecture | Mémorisation automatique de la dernière position par vidéo |
-| 🧪 Suite de tests | 21 tests automatisés (unitaires, services, UI fonctionnels) |
+| 🧪 Suite de tests | 22 tests automatisés (unitaires, services, UI fonctionnels) |
 
 ---
 
@@ -167,12 +167,12 @@ l'interface graphique :
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-**Résultat attendu :** 21 tests, tous `OK`.
+**Résultat attendu :** 22 tests, tous `OK`.
 
 Les tests incluent :
 - **8 tests unitaires** — modèles de données, helpers de timecode, formatage de dates ISO, vérification de fichiers
 - **8 tests de services** — CRUD SQLite, migrations, comptage/filtrage SQL, WAL/index, exports, backup/restauration
-- **5 tests fonctionnels UI** — état vide, renommage double-clic, compteurs temps réel, reprise de lecture, seek par marqueur, volume, gestion
+- **6 tests fonctionnels UI** — état vide, renommage double-clic, plein écran & overlay YouTube, compteurs temps réel, reprise de lecture, seek par marqueur, volume, gestion
   d'erreurs multimédia
 
 > **Note :** Les messages en rouge/jaune affichés dans la console lors des tests

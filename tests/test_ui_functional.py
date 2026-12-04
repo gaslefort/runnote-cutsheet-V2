@@ -267,6 +267,30 @@ class TestUIFunctional(unittest.TestCase):
         assert updated is not None
         self.assertEqual(updated.virtual_alias, "Nouveau Alias Pro")
 
+    def test_fullscreen_toggle_and_youtube_overlay_controls(self) -> None:
+        video = self.tmp_path / "fs_test.avi"
+        _build_synthetic_mjpeg_avi(video, seconds=2, fps=10)
+        self.run_service.import_video(str(video), "Fullscreen Run")
+
+        self.win = MainWindow(self.run_service, self.marker_service, self.export_service)
+        pw = self.win._player_widget
+        self.assertIs(pw._controls_overlay.parentWidget(), pw._video_stage)
+        self.assertFalse(pw.is_fullscreen())
+        self.assertEqual(pw._fullscreen_btn.text(), "Plein écran")
+
+        pw._fullscreen_btn.click()
+        self.app.processEvents()
+        self.assertTrue(pw.is_fullscreen())
+        self.assertEqual(pw._fullscreen_btn.text(), "Quitter")
+        self.assertIsNotNone(pw._fullscreen_window)
+        self.assertIs(pw._video_stage.parentWidget(), pw._fullscreen_window)
+
+        pw.exit_fullscreen()
+        self.app.processEvents()
+        self.assertFalse(pw.is_fullscreen())
+        self.assertEqual(pw._fullscreen_btn.text(), "Plein écran")
+        self.assertIs(pw._video_stage.parentWidget(), pw)
+
 
 if __name__ == "__main__":
     unittest.main()

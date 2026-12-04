@@ -50,6 +50,7 @@ Aucun outil externe payant ou serveur n'est requis : la suite utilise `unittest`
 | `test_resume_playback_and_marker_click_seek` | Bascule entre 2 vidéos (`1.5 s` et `3.0 s`) + clic sur marqueur (`3.6 s`) | Reprise conservée par vidéo et saut au marqueur fonctionnel |
 | `test_summary_panel_saves_notes_and_invalid_media_emits_error` | Chargement d'un `.mkv` corrompu + édition/sauvegarde de la fiche | Signal `playback_error` émis sans plantage ; fiche sauvegardée |
 | `test_double_click_rename_triggers_dialog` | Double-clic sur une run dans la bibliothèque | Boîte de dialogue de renommage ouverte, alias persisté, fichier disque intact |
+| `test_fullscreen_toggle_and_youtube_overlay_controls` | Bascule plein écran et contrôles superposés dans le cadre vidéo | Contrôles dans le cadre vidéo, bascule plein écran puis retour propre à la fenêtre |
 
 ---
 
