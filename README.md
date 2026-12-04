@@ -95,7 +95,6 @@ runnote-cutsheetV2/
 │   ├── test_models.py               # Tests unitaires des modèles et helpers
 │   ├── test_database_and_services.py # Tests des services et de la base SQLite
 │   └── test_ui_functional.py        # Tests fonctionnels de l'interface graphique
-├── RunNote_CutSheet_Presentation.pptx # Support de présentation (soutenance)
 ├── RunNote___CutSheet_V2.pdf        # Dossier / cahier des charges compilé (PDF)
 └── docs/
     ├── cahier_des_charges.tex        # Source LaTeX du cahier de charge

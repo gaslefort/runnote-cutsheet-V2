@@ -170,101 +170,106 @@ class VideoPlayerWidget(QWidget):
             QFrame#PlayerOverlay {
                 background: qlineargradient(
                     x1: 0, y1: 0, x2: 0, y2: 1,
-                    stop: 0 rgba(11, 17, 26, 0),
-                    stop: 0.28 rgba(11, 17, 26, 185),
-                    stop: 1 rgba(11, 17, 26, 238)
+                    stop: 0 rgba(0, 0, 0, 0),
+                    stop: 0.35 rgba(0, 0, 0, 105),
+                    stop: 1 rgba(0, 0, 0, 175)
                 );
                 border: none;
             }
             QLabel#OverlayMutedText {
-                color: #9BA3AF;
-                font-size: 12px;
+                color: rgba(230, 237, 243, 185);
+                font-size: 11px;
                 background: transparent;
             }
             QPushButton#PlayBtn {
-                background-color: #238636;
+                background-color: rgba(35, 134, 54, 95);
                 color: #FFFFFF;
-                border: 1px solid transparent;
-                border-radius: 5px;
-                padding: 4px 12px;
-                font-size: 12px;
+                border: 1px solid rgba(63, 185, 80, 130);
+                border-radius: 4px;
+                padding: 2px 9px;
+                font-size: 11px;
                 font-weight: 600;
             }
-            QPushButton#PlayBtn:hover { background-color: #2EA043; }
-            QPushButton#PlayBtn:pressed { background-color: #1A7F37; }
+            QPushButton#PlayBtn:hover {
+                background-color: rgba(46, 160, 67, 165);
+            }
+            QPushButton#PlayBtn:pressed {
+                background-color: rgba(26, 127, 55, 190);
+            }
             QPushButton#PlayBtn:disabled {
-                background-color: rgba(33, 38, 45, 180);
-                color: #6E7681;
-                border-color: rgba(48, 54, 61, 160);
+                background-color: transparent;
+                color: rgba(255, 255, 255, 90);
+                border-color: transparent;
             }
             QPushButton#OverlayBtn {
-                background-color: rgba(33, 38, 45, 200);
-                color: #E6EDF3;
-                border: 1px solid rgba(255, 255, 255, 28);
-                border-radius: 5px;
-                padding: 4px 9px;
-                font-size: 12px;
+                background-color: transparent;
+                color: rgba(240, 246, 252, 230);
+                border: none;
+                border-radius: 4px;
+                padding: 2px 7px;
+                font-size: 11px;
                 font-weight: 600;
             }
             QPushButton#OverlayBtn:hover {
-                background-color: rgba(48, 54, 61, 230);
-                border-color: rgba(255, 255, 255, 55);
+                background-color: rgba(255, 255, 255, 36);
             }
             QPushButton#OverlayBtn:pressed {
-                background-color: rgba(22, 27, 34, 240);
+                background-color: rgba(255, 255, 255, 58);
             }
             QPushButton#OverlayBtn:disabled {
-                background-color: rgba(33, 38, 45, 130);
-                color: #6E7681;
-                border-color: rgba(48, 54, 61, 120);
+                background-color: transparent;
+                color: rgba(255, 255, 255, 85);
             }
             QComboBox {
-                background-color: rgba(22, 27, 34, 220);
-                color: #E6EDF3;
-                border: 1px solid rgba(255, 255, 255, 32);
-                border-radius: 5px;
-                padding: 3px 6px;
-                font-size: 12px;
+                background-color: transparent;
+                color: rgba(240, 246, 252, 230);
+                border: 1px solid rgba(255, 255, 255, 30);
+                border-radius: 4px;
+                padding: 1px 5px;
+                font-size: 11px;
+            }
+            QComboBox:hover {
+                background-color: rgba(255, 255, 255, 28);
             }
             QComboBox QAbstractItemView {
-                background-color: #161B22;
+                background-color: rgba(22, 27, 34, 240);
                 color: #E6EDF3;
                 selection-background-color: #1F6FEB;
             }
             QSlider::groove:horizontal {
-                height: 5px;
-                background: rgba(255, 255, 255, 55);
-                border-radius: 2px;
+                height: 3px;
+                background: rgba(255, 255, 255, 65);
+                border-radius: 1px;
             }
             QSlider::sub-page:horizontal {
                 background: #2F81F7;
-                border-radius: 2px;
+                border-radius: 1px;
             }
             QSlider::handle:horizontal {
                 background: #FFFFFF;
-                width: 12px;
-                height: 12px;
+                width: 10px;
+                height: 10px;
                 margin: -4px 0;
-                border-radius: 6px;
+                border-radius: 5px;
             }
             QSlider#TimelineSlider::groove:horizontal {
-                height: 5px;
-                background: rgba(255, 255, 255, 65);
+                height: 4px;
+                background: rgba(255, 255, 255, 70);
             }
             QSlider#TimelineSlider::sub-page:horizontal {
                 background: #E11D48;
             }
             QSlider#TimelineSlider::handle:horizontal {
                 background: #F43F5E;
-                width: 13px;
-                height: 13px;
+                width: 11px;
+                height: 11px;
                 margin: -4px 0;
-                border-radius: 6px;
+                border-radius: 5px;
             }
         """)
         overlay_layout = QVBoxLayout(self._controls_overlay)
-        overlay_layout.setContentsMargins(10, 14, 10, 8)
-        overlay_layout.setSpacing(5)
+        overlay_layout.setContentsMargins(8, 6, 8, 4)
+        overlay_layout.setSpacing(2)
 
         # Barre de progression pleine largeur en haut de l'overlay
         self._position_slider = QSlider(Qt.Horizontal, self._controls_overlay)

@@ -19,3 +19,6 @@ exports/
 Thumbs.db
 .vscode/
 .idea/
+
+# Supports de presentation locaux (non suivis sur GitHub)
+*.pptx
