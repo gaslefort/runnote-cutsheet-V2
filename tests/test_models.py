@@ -12,6 +12,7 @@ if str(SRC_DIR) not in sys.path:
 from runnote.models import (
     Marker,
     VideoRun,
+    format_iso_datetime_for_display,
     format_seconds,
     format_seconds_precise,
     parse_timecode,
@@ -77,6 +78,11 @@ class TestModels(unittest.TestCase):
     def test_marker_formatted_timecode(self) -> None:
         marker = Marker(run_id=1, time_seconds=125.0, label="Boss")
         self.assertEqual(marker.formatted_timecode(), "02:05")
+
+    def test_format_iso_datetime_for_display(self) -> None:
+        self.assertEqual(format_iso_datetime_for_display(""), "—")
+        self.assertEqual(format_iso_datetime_for_display("2026-06-15T14:30:00"), "15/06/2026 14:30")
+        self.assertEqual(format_iso_datetime_for_display("invalid-iso"), "invalid-iso")
 
 
 if __name__ == "__main__":

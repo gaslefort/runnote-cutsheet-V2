@@ -237,6 +237,23 @@ class TestUIFunctional(unittest.TestCase):
         self.assertEqual(saved.category, "Glitchless")
         self.assertEqual(saved.notes, "Test note malgré fichier invalide")
 
+    def test_double_click_rename_triggers_dialog(self) -> None:
+        video = self.tmp_path / "rename_test.avi"
+        _build_synthetic_mjpeg_avi(video, seconds=2, fps=10)
+        run = self.run_service.import_video(str(video), "Ancien Alias")
+        assert run.id is not None
+
+        self.win = MainWindow(self.run_service, self.marker_service, self.export_service)
+        item = self.win._runs_list.item(0)
+        assert item is not None
+
+        with patch("PySide6.QtWidgets.QInputDialog.getText", return_value=("Nouveau Alias Pro", True)):
+            self.win._on_run_double_clicked(item)
+
+        updated = self.run_service.get_run(run.id)
+        assert updated is not None
+        self.assertEqual(updated.virtual_alias, "Nouveau Alias Pro")
+
 
 if __name__ == "__main__":
     unittest.main()

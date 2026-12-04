@@ -47,43 +47,43 @@ VIDEO_FILE_FILTER = (
 APP_STYLESHEET = """
 /* ── Base ── */
 QMainWindow {
-    background-color: #0F172A;
-    color: #F3F4F6;
+    background-color: #0D1117;
+    color: #E6EDF3;
 }
 QWidget {
-    color: #E5E7EB;
+    color: #E6EDF3;
     font-family: "Segoe UI", sans-serif;
     font-size: 13px;
 }
 
 /* ── Panneaux (cards) ── */
 QFrame#PanelCard {
-    background-color: #1E293B;
-    border: 1px solid #334155;
-    border-radius: 10px;
+    background-color: #161B22;
+    border: 1px solid #30363D;
+    border-radius: 8px;
 }
 QFrame#AlertBanner {
-    background-color: #7F1D1D;
-    border: 1px solid #EF4444;
+    background-color: #2D1418;
+    border: 1px solid #F85149;
     border-radius: 6px;
 }
 QFrame#TopBar {
-    background-color: #111C2E;
-    border: 1px solid #24344D;
-    border-radius: 10px;
+    background-color: #161B22;
+    border: 1px solid #30363D;
+    border-radius: 8px;
 }
 QFrame#MetaFrame {
-    background-color: #111827;
-    border: 1px solid #374151;
+    background-color: #0D1117;
+    border: 1px solid #21262D;
     border-radius: 6px;
 }
 QFrame#DetailFrame {
-    background-color: #111827;
-    border: 1px solid #374151;
+    background-color: #0D1117;
+    border: 1px solid #21262D;
     border-radius: 6px;
 }
 QFrame#Divider {
-    background-color: #334155;
+    background-color: #21262D;
     border: none;
 }
 QFrame#EmptyState {
@@ -100,64 +100,64 @@ QScrollArea#SummaryScroll > QWidget {
 
 /* ── Titres et texte secondaire ── */
 QLabel#SectionTitle {
-    font-size: 15px;
-    font-weight: bold;
-    color: #93C5FD;
+    font-size: 14px;
+    font-weight: 600;
+    color: #C9D1D9;
 }
 QLabel#AppTitle {
-    font-size: 17px;
-    font-weight: bold;
-    color: #60A5FA;
+    font-size: 16px;
+    font-weight: 600;
+    color: #F0F6FC;
 }
 QLabel#AppSubtitle {
-    color: #94A3B8;
+    color: #8B949E;
     font-size: 12px;
 }
 QLabel#MutedText {
-    color: #94A3B8;
+    color: #8B949E;
     font-size: 12px;
 }
 QLabel#LocalPill {
-    background-color: #064E3B;
-    color: #6EE7B7;
-    border: 1px solid #059669;
+    background-color: #12261A;
+    color: #3FB950;
+    border: 1px solid #238636;
     border-radius: 9px;
-    padding: 3px 10px;
+    padding: 3px 9px;
     font-size: 11px;
     font-weight: 600;
 }
 QLabel#VersionPill {
-    background-color: #1E3A8A;
-    color: #BFDBFE;
-    border: 1px solid #2563EB;
+    background-color: #21262D;
+    color: #8B949E;
+    border: 1px solid #30363D;
     border-radius: 9px;
-    padding: 3px 9px;
+    padding: 3px 8px;
     font-size: 11px;
-    font-weight: 700;
+    font-weight: 600;
 }
 QLabel#CountPill {
-    background-color: #1E293B;
-    color: #93C5FD;
-    border: 1px solid #334155;
+    background-color: #21262D;
+    color: #8B949E;
+    border: 1px solid #30363D;
     border-radius: 9px;
-    padding: 2px 9px;
+    padding: 1px 8px;
     font-size: 11px;
     font-weight: 600;
 }
 QLabel#EmptyTitle {
-    color: #E2E8F0;
+    color: #C9D1D9;
     font-size: 14px;
     font-weight: 600;
 }
 QLabel#EmptyHint {
-    color: #64748B;
+    color: #6E7681;
     font-size: 12px;
 }
 
 /* ── Liste de la bibliothèque ── */
 QListWidget {
-    background-color: #0F172A;
-    border: 1px solid #334155;
+    background-color: #0D1117;
+    border: 1px solid #30363D;
     border-radius: 6px;
     padding: 4px;
     outline: none;
@@ -168,87 +168,99 @@ QListWidget::item {
     margin: 1px 0;
 }
 QListWidget::item:hover {
-    background-color: #1E3A5F;
+    background-color: #1B222C;
 }
 QListWidget::item:selected {
-    background-color: #2563EB;
-    color: #FFFFFF;
+    background-color: #1B2A3A;
+    color: #F0F6FC;
 }
 
 /* ── Boutons ── */
 QPushButton {
-    background-color: #2563EB;
+    background-color: #1F6FEB;
     color: #FFFFFF;
-    border: none;
+    border: 1px solid transparent;
     border-radius: 6px;
     padding: 7px 14px;
     font-weight: 600;
 }
 QPushButton:hover {
-    background-color: #3B82F6;
+    background-color: #2F81F7;
 }
 QPushButton:pressed {
-    background-color: #1D4ED8;
+    background-color: #1A5FCC;
 }
 QPushButton:disabled {
-    background-color: #334155;
-    color: #64748B;
+    background-color: #21262D;
+    color: #484F58;
+    border-color: #30363D;
 }
 QPushButton#PlayBtn {
-    background-color: #059669;
+    background-color: #238636;
     padding: 7px 18px;
 }
 QPushButton#PlayBtn:hover {
-    background-color: #10B981;
+    background-color: #2EA043;
 }
 QPushButton#PlayBtn:pressed {
-    background-color: #047857;
+    background-color: #1A7F37;
 }
 QPushButton#SecondaryBtn {
-    background-color: #334155;
+    background-color: #21262D;
+    color: #C9D1D9;
+    border: 1px solid #30363D;
 }
 QPushButton#SecondaryBtn:hover {
-    background-color: #475569;
+    background-color: #30363D;
 }
 QPushButton#DangerBtn {
-    background-color: #991B1B;
+    background-color: #B62324;
 }
 QPushButton#DangerBtn:hover {
-    background-color: #DC2626;
+    background-color: #DA3633;
+}
+QPushButton#DangerBtn:pressed {
+    background-color: #8E1E1F;
 }
 QPushButton#WarningBtn {
-    background-color: #D97706;
+    background-color: #2D2416;
+    color: #E3B341;
+    border: 1px solid #9E6A03;
 }
 QPushButton#WarningBtn:hover {
-    background-color: #F59E0B;
+    background-color: #3D301C;
+}
+QPushButton#WarningBtn:pressed {
+    background-color: #211A10;
 }
 QPushButton#PlayBtn:disabled,
 QPushButton#SecondaryBtn:disabled,
 QPushButton#DangerBtn:disabled,
 QPushButton#WarningBtn:disabled {
-    background-color: #334155;
-    color: #64748B;
+    background-color: #21262D;
+    color: #484F58;
+    border-color: #30363D;
 }
 
 /* ── Sliders (timeline + volume) ── */
 QSlider::groove:horizontal {
     height: 6px;
-    background: #334155;
+    background: #30363D;
     border-radius: 3px;
 }
 QSlider::handle:horizontal {
-    background: #60A5FA;
-    border: 2px solid #2563EB;
+    background: #2F81F7;
+    border: 2px solid #1F6FEB;
     width: 14px;
     height: 14px;
     margin: -5px 0;
     border-radius: 8px;
 }
 QSlider::handle:horizontal:hover {
-    background: #93C5FD;
+    background: #58A6FF;
 }
 QSlider::sub-page:horizontal {
-    background: #2563EB;
+    background: #1F6FEB;
     border-radius: 3px;
 }
 QSlider#TimelineSlider::groove:horizontal {
@@ -262,33 +274,33 @@ QSlider#TimelineSlider::handle:horizontal {
     border-radius: 9px;
 }
 QSlider:focus {
-    border: 1px solid #60A5FA;
+    border: 1px solid #2F81F7;
     border-radius: 4px;
     background-color: transparent;
 }
 
 /* ── Champs de saisie ── */
 QLineEdit, QPlainTextEdit, QTextEdit, QComboBox {
-    background-color: #0F172A;
-    color: #F3F4F6;
-    border: 1px solid #334155;
+    background-color: #0D1117;
+    color: #E6EDF3;
+    border: 1px solid #30363D;
     border-radius: 6px;
     padding: 6px 10px;
-    selection-background-color: #2563EB;
+    selection-background-color: #1F6FEB;
 }
 QLineEdit:focus, QPlainTextEdit:focus, QTextEdit:focus {
-    border: 1px solid #60A5FA;
+    border: 1px solid #2F81F7;
 }
 QLineEdit:disabled, QPlainTextEdit:disabled, QTextEdit:disabled, QComboBox:disabled {
-    background-color: #0B1220;
-    color: #64748B;
-    border-color: #1E293B;
+    background-color: #0D1117;
+    color: #484F58;
+    border-color: #21262D;
 }
 QComboBox QAbstractItemView {
-    background-color: #1E293B;
-    color: #F3F4F6;
-    selection-background-color: #2563EB;
-    border: 1px solid #334155;
+    background-color: #161B22;
+    color: #E6EDF3;
+    selection-background-color: #1F6FEB;
+    border: 1px solid #30363D;
     border-radius: 4px;
 }
 QComboBox::drop-down {
@@ -301,36 +313,35 @@ QTabWidget::pane {
     border: none;
 }
 QTabBar::tab {
-    background-color: #1E293B;
-    color: #94A3B8;
-    border: 1px solid #334155;
-    border-bottom: none;
-    border-top-left-radius: 8px;
-    border-top-right-radius: 8px;
-    padding: 8px 16px;
-    margin-right: 3px;
+    background-color: transparent;
+    color: #8B949E;
+    border: none;
+    border-bottom: 2px solid transparent;
+    padding: 9px 14px;
+    margin-right: 4px;
     font-weight: 600;
 }
 QTabBar::tab:hover {
-    color: #E2E8F0;
-    background-color: #263548;
+    color: #E6EDF3;
+    background-color: #161B22;
 }
 QTabBar::tab:selected {
-    background-color: #2563EB;
-    color: #FFFFFF;
+    background-color: transparent;
+    color: #F0F6FC;
+    border-bottom: 2px solid #2F81F7;
 }
 
 /* ── Dialogue ── */
 QDialog {
-    background-color: #1E293B;
+    background-color: #161B22;
 }
 
 /* ── Barre d'état ── */
 QStatusBar {
-    background-color: #0B1120;
-    color: #94A3B8;
+    background-color: #0D1117;
+    color: #8B949E;
     font-size: 12px;
-    border-top: 1px solid #1E293B;
+    border-top: 1px solid #21262D;
 }
 QStatusBar::item {
     border: none;
@@ -339,45 +350,45 @@ QStatusBar::item {
 /* ── Séparateurs et info-bulles ── */
 QSplitter::handle {
     background-color: transparent;
-    width: 6px;
+    width: 8px;
 }
 QToolTip {
-    background-color: #1E293B;
-    color: #E5E7EB;
-    border: 1px solid #475569;
+    background-color: #161B22;
+    color: #E6EDF3;
+    border: 1px solid #30363D;
     padding: 5px 8px;
     border-radius: 4px;
 }
 
 /* ── Scrollbars ── */
 QScrollBar:vertical {
-    background: #0F172A;
-    width: 8px;
-    border-radius: 4px;
+    background: transparent;
+    width: 10px;
+    border-radius: 5px;
 }
 QScrollBar::handle:vertical {
-    background: #334155;
-    border-radius: 4px;
+    background: #30363D;
+    border-radius: 5px;
     min-height: 30px;
 }
 QScrollBar::handle:vertical:hover {
-    background: #475569;
+    background: #484F58;
 }
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
     height: 0;
 }
 QScrollBar:horizontal {
-    background: #0F172A;
-    height: 8px;
-    border-radius: 4px;
+    background: transparent;
+    height: 10px;
+    border-radius: 5px;
 }
 QScrollBar::handle:horizontal {
-    background: #334155;
-    border-radius: 4px;
+    background: #30363D;
+    border-radius: 5px;
     min-width: 30px;
 }
 QScrollBar::handle:horizontal:hover {
-    background: #475569;
+    background: #484F58;
 }
 QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {
     width: 0;
@@ -401,7 +412,7 @@ class MainWindow(QMainWindow):
         self._current_run: Optional[VideoRun] = None
         self._runs_by_id: dict[int, VideoRun] = {}
 
-        self.setWindowTitle("🎮 RunNote & CutSheet V2 — Analyse locale de runs")
+        self.setWindowTitle("RunNote & CutSheet V2 — Analyse locale de runs")
         self.resize(1280, 780)
         self.setMinimumSize(1080, 680)
         self.setStyleSheet(APP_STYLESHEET)
@@ -498,7 +509,7 @@ class MainWindow(QMainWindow):
         self.setStatusBar(self._app_status_bar)
         self._status_runs_label = QLabel("", self._app_status_bar)
         self._status_shortcut_label = QLabel(
-            "⌨  Espace : Lire/Pause  ·  M : Marqueur rapide", self._app_status_bar
+            "Espace : Lire/Pause  ·  M : Marqueur rapide", self._app_status_bar
         )
         self._status_shortcut_label.setStyleSheet("color: #64748B; font-size: 11px;")
         self._app_status_bar.addWidget(self._status_runs_label, stretch=1)
@@ -515,7 +526,7 @@ class MainWindow(QMainWindow):
         title.setObjectName("AppTitle")
         version = QLabel("V2", bar)
         version.setObjectName("VersionPill")
-        subtitle = QLabel("Analyse locale de runs & cuts", bar)
+        subtitle = QLabel("Analyse de runs et cuts", bar)
         subtitle.setObjectName("AppSubtitle")
 
         layout.addWidget(title)
@@ -523,7 +534,7 @@ class MainWindow(QMainWindow):
         layout.addWidget(subtitle)
         layout.addStretch(1)
 
-        local_badge = QLabel("🔒  100 % local", bar)
+        local_badge = QLabel("Base locale", bar)
         local_badge.setObjectName("LocalPill")
         layout.addWidget(local_badge)
         return bar
@@ -536,7 +547,7 @@ class MainWindow(QMainWindow):
         layout.setSpacing(8)
 
         header_row = QHBoxLayout()
-        title = QLabel("📂  Bibliothèque des runs", panel)
+        title = QLabel("Bibliothèque des runs", panel)
         title.setObjectName("SectionTitle")
         self._library_count_label = QLabel("0 run", panel)
         self._library_count_label.setObjectName("CountPill")
@@ -545,7 +556,7 @@ class MainWindow(QMainWindow):
         header_row.addWidget(self._library_count_label)
         layout.addLayout(header_row)
 
-        self._import_btn = QPushButton("＋  Importer une vidéo", panel)
+        self._import_btn = QPushButton("+  Importer une vidéo", panel)
         self._import_btn.setToolTip(
             "Référencer une vidéo locale sans la copier ni la modifier sur le disque"
         )
@@ -557,15 +568,13 @@ class MainWindow(QMainWindow):
         self._runs_list.setMouseTracking(True)
         self._runs_list.setVerticalScrollMode(QAbstractItemView.ScrollPerPixel)
         self._runs_list.setAccessibleName("Bibliothèque des runs")
+        self._runs_list.setToolTip("Double-clic : renommer l'alias d'affichage")
 
         self._empty_library_widget = QFrame(panel)
         self._empty_library_widget.setObjectName("EmptyState")
         empty_layout = QVBoxLayout(self._empty_library_widget)
         empty_layout.setContentsMargins(18, 18, 18, 18)
         empty_layout.setSpacing(6)
-        empty_icon = QLabel("🎬", self._empty_library_widget)
-        empty_icon.setAlignment(Qt.AlignCenter)
-        empty_icon.setStyleSheet("font-size: 34px;")
         empty_title = QLabel("Aucune vidéo dans la bibliothèque", self._empty_library_widget)
         empty_title.setObjectName("EmptyTitle")
         empty_title.setAlignment(Qt.AlignCenter)
@@ -577,7 +586,6 @@ class MainWindow(QMainWindow):
         empty_hint.setAlignment(Qt.AlignCenter)
         empty_hint.setWordWrap(True)
         empty_layout.addStretch(1)
-        empty_layout.addWidget(empty_icon)
         empty_layout.addWidget(empty_title)
         empty_layout.addWidget(empty_hint)
         empty_layout.addStretch(1)
@@ -588,10 +596,10 @@ class MainWindow(QMainWindow):
         layout.addWidget(self._library_stack, stretch=1)
 
         actions_row1 = QHBoxLayout()
-        self._rename_btn = QPushButton("✏️ Renommer", panel)
+        self._rename_btn = QPushButton("Renommer", panel)
         self._rename_btn.setObjectName("SecondaryBtn")
         self._rename_btn.setToolTip("Modifier l'alias d'affichage (le fichier disque reste intact)")
-        self._relocate_btn = QPushButton("📁 Relocaliser", panel)
+        self._relocate_btn = QPushButton("Relocaliser", panel)
         self._relocate_btn.setObjectName("WarningBtn")
         self._relocate_btn.setToolTip("Réassocier la run à un fichier vidéo déplacé")
         actions_row1.addWidget(self._rename_btn)
@@ -599,10 +607,10 @@ class MainWindow(QMainWindow):
         layout.addLayout(actions_row1)
 
         actions_row2 = QHBoxLayout()
-        self._refresh_btn = QPushButton("🔄 Vérifier", panel)
+        self._refresh_btn = QPushButton("Vérifier", panel)
         self._refresh_btn.setObjectName("SecondaryBtn")
         self._refresh_btn.setToolTip("Vérifier la présence des fichiers vidéo sur le disque")
-        self._remove_btn = QPushButton("🗑️ Retirer", panel)
+        self._remove_btn = QPushButton("Retirer", panel)
         self._remove_btn.setObjectName("DangerBtn")
         self._remove_btn.setToolTip(
             "Retirer la run de la bibliothèque (la vidéo reste toujours sur le disque)"
@@ -687,6 +695,7 @@ class MainWindow(QMainWindow):
         self._refresh_btn.clicked.connect(lambda: self.refresh_runs_list())
         self._remove_btn.clicked.connect(self._on_remove_clicked)
         self._runs_list.currentItemChanged.connect(self._on_run_selected)
+        self._runs_list.itemDoubleClicked.connect(self._on_run_double_clicked)
         self._player_widget.playback_error.connect(self._on_playback_error)
         self._player_widget.playback_paused.connect(self._on_playback_paused)
         self._player_widget.playback_stopped.connect(self._on_playback_stopped)
@@ -903,6 +912,16 @@ class MainWindow(QMainWindow):
 
         self.refresh_runs_list(select_run_id=created.id)
 
+    def _on_run_double_clicked(self, item: QListWidgetItem) -> None:
+        """Sélectionne la run double-cliquée puis ouvre le renommage virtuel."""
+        run_id = item.data(Qt.UserRole)
+        run = self._runs_by_id.get(run_id)
+        if run is None:
+            return
+        if self._runs_list.currentItem() is not item:
+            self._runs_list.setCurrentItem(item)
+        self._on_rename_clicked()
+
     def _on_rename_clicked(self) -> None:
         if self._current_run is None or self._current_run.id is None:
             return
@@ -975,6 +994,9 @@ class MainWindow(QMainWindow):
 
     def _on_database_restored(self) -> None:
         self._current_run = None
+        self._summary_panel.discard_changes()
+        self._summary_panel.set_run(None)
+        self._marker_panel.set_run(None)
         self._player_widget.clear_video()
         self.refresh_runs_list(force_reload=True)
 

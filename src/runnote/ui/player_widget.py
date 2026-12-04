@@ -134,7 +134,7 @@ class VideoPlayerWidget(QWidget):
         self._time_label = QLabel("00:00 / 00:00", self)
         self._time_label.setMinimumWidth(115)
         self._time_label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
-        self._time_label.setStyleSheet("color: #93C5FD; font-size: 12px; font-weight: 600; font-family: 'Consolas', monospace;")
+        self._time_label.setStyleSheet("color: #79C0FF; font-size: 12px; font-weight: 600; font-family: 'Consolas', monospace;")
 
         timeline_row.addWidget(self._position_slider, stretch=1)
         timeline_row.addWidget(self._time_label)
@@ -143,13 +143,13 @@ class VideoPlayerWidget(QWidget):
         # Rangée 1 : boutons de transport
         transport_row = QHBoxLayout()
         transport_row.setSpacing(4)
-        self._play_pause_btn = QPushButton("▶  Lire", self)
+        self._play_pause_btn = QPushButton("Lire", self)
         self._play_pause_btn.setObjectName("PlayBtn")
-        self._stop_btn = QPushButton("■  Stop", self)
+        self._stop_btn = QPushButton("Stop", self)
         self._stop_btn.setObjectName("SecondaryBtn")
-        self._back_5s_btn = QPushButton("⟲ −5s", self)
+        self._back_5s_btn = QPushButton("-5 s", self)
         self._back_5s_btn.setObjectName("SecondaryBtn")
-        self._fwd_5s_btn = QPushButton("⟳ +5s", self)
+        self._fwd_5s_btn = QPushButton("+5 s", self)
         self._fwd_5s_btn.setObjectName("SecondaryBtn")
 
         for btn in (self._play_pause_btn, self._stop_btn, self._back_5s_btn, self._fwd_5s_btn):
@@ -179,7 +179,7 @@ class VideoPlayerWidget(QWidget):
         settings_row.setSpacing(6)
 
         # Contrôle de vitesse de lecture (Priorité 2 du cahier de charge)
-        speed_label = QLabel("⚡ Vitesse :", self)
+        speed_label = QLabel("Vitesse", self)
         speed_label.setObjectName("MutedText")
         self._speed_combo = QComboBox(self)
         self._speed_combo.setFocusPolicy(Qt.NoFocus)
@@ -199,11 +199,12 @@ class VideoPlayerWidget(QWidget):
             self._speed_combo.addItem(label, rate)
         self._speed_combo.setCurrentIndex(3)  # 1× par défaut
 
-        self._volume_icon_label = QLabel("🔊", self)
+        self._volume_caption_label = QLabel("Volume", self)
+        self._volume_caption_label.setObjectName("MutedText")
         self._volume_label = QLabel("80 %", self)
         self._volume_label.setMinimumWidth(36)
         self._volume_label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
-        self._volume_label.setStyleSheet("color: #93C5FD; font-size: 12px; font-weight: 600;")
+        self._volume_label.setStyleSheet("color: #8B949E; font-size: 12px; font-weight: 600;")
 
         self._volume_slider = QSlider(Qt.Horizontal, self)
         self._volume_slider.setRange(0, 100)
@@ -220,7 +221,7 @@ class VideoPlayerWidget(QWidget):
         settings_row.addWidget(speed_label)
         settings_row.addWidget(self._speed_combo)
         settings_row.addStretch(1)
-        settings_row.addWidget(self._volume_icon_label)
+        settings_row.addWidget(self._volume_caption_label)
         settings_row.addWidget(self._volume_slider)
         settings_row.addWidget(self._volume_label)
         layout.addLayout(settings_row)
@@ -454,13 +455,6 @@ class VideoPlayerWidget(QWidget):
     def _on_volume_changed(self, value: int) -> None:
         self._audio_output.setVolume(value / 100.0)
         self._volume_label.setText(f"{value} %")
-        # Mise à jour de l'icône volume selon le niveau
-        if value == 0:
-            self._volume_icon_label.setText("🔇")
-        elif value < 40:
-            self._volume_icon_label.setText("🔉")
-        else:
-            self._volume_icon_label.setText("🔊")
 
     def _on_speed_changed(self, _index: int) -> None:
         """Applique la vitesse de lecture sélectionnée par l'utilisateur."""
