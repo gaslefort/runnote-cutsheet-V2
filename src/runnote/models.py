@@ -13,6 +13,19 @@ def current_iso_timestamp() -> str:
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
 
 
+def format_iso_datetime_for_display(value: str) -> str:
+    """Formate un horodatage ISO 8601 pour l'affichage local (jj/mm/aaaa hh:mm)."""
+    if not value:
+        return "—"
+    try:
+        parsed = datetime.fromisoformat(value)
+    except ValueError:
+        return value
+    if parsed.tzinfo is not None:
+        parsed = parsed.astimezone()
+    return parsed.strftime("%d/%m/%Y %H:%M")
+
+
 def format_seconds(seconds: float) -> str:
     """Formate une durée en secondes vers MM:SS ou HH:MM:SS."""
     total = max(0, int(seconds))

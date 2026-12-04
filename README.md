@@ -39,7 +39,7 @@ Elle permet de :
 | 💾 Backup & Restauration | Copie sécurisée de la base SQLite avec validation d'intégrité |
 | 🔄 Relocalisation | Détection automatique des vidéos déplacées + pointage vers le nouvel emplacement |
 | ⏱️ Reprise de lecture | Mémorisation automatique de la dernière position par vidéo |
-| 🧪 Suite de tests | 17 tests automatisés (unitaires, services, UI fonctionnels) |
+| 🧪 Suite de tests | 19 tests automatisés (unitaires, services, UI fonctionnels) |
 
 ---
 
@@ -163,12 +163,12 @@ l'interface graphique :
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-**Résultat attendu :** 17 tests, tous `OK`.
+**Résultat attendu :** 19 tests, tous `OK`.
 
 Les tests incluent :
 - **7 tests unitaires** — modèles de données, helpers de timecode, vérification de fichiers
-- **7 tests de services** — CRUD SQLite, migrations, exports, backup/restauration
-- **3 tests fonctionnels UI** — reprise de lecture, seek par marqueur, volume, gestion
+- **8 tests de services** — CRUD SQLite, migrations, comptage/filtrage SQL, WAL/index, exports, backup/restauration
+- **4 tests fonctionnels UI** — état vide, compteurs temps réel, reprise de lecture, seek par marqueur, volume, gestion
   d'erreurs multimédia
 
 > **Note :** Les messages en rouge/jaune affichés dans la console lors des tests

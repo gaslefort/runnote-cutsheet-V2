@@ -75,16 +75,18 @@ Dans notre diagramme de classes, une `VideoRun` possède de `0` à `N` (`0..*`) 
 PRAGMA foreign_keys = ON;
 
 CREATE TABLE IF NOT EXISTS runs (
-    id                INTEGER PRIMARY KEY AUTOINCREMENT,
-    original_filename TEXT NOT NULL,
-    file_path         TEXT NOT NULL UNIQUE,
-    virtual_alias     TEXT NOT NULL,
-    run_date          TEXT NOT NULL DEFAULT '',
-    category          TEXT NOT NULL DEFAULT '',
-    status            TEXT NOT NULL DEFAULT 'À analyser',
-    notes             TEXT NOT NULL DEFAULT '',
-    created_at        TEXT NOT NULL,
-    updated_at        TEXT NOT NULL
+    id                    INTEGER PRIMARY KEY AUTOINCREMENT,
+    original_filename     TEXT NOT NULL,
+    file_path             TEXT NOT NULL UNIQUE,
+    virtual_alias         TEXT NOT NULL,
+    run_date              TEXT NOT NULL DEFAULT '',
+    category              TEXT NOT NULL DEFAULT '',
+    run_time              TEXT NOT NULL DEFAULT '',
+    status                TEXT NOT NULL DEFAULT 'À analyser',
+    notes                 TEXT NOT NULL DEFAULT '',
+    last_position_seconds REAL NOT NULL DEFAULT 0.0,
+    created_at            TEXT NOT NULL,
+    updated_at            TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS markers (
@@ -97,4 +99,11 @@ CREATE TABLE IF NOT EXISTS markers (
     created_at   TEXT NOT NULL,
     FOREIGN KEY (run_id) REFERENCES runs(id) ON DELETE CASCADE
 );
+
+CREATE INDEX IF NOT EXISTS idx_markers_run_time
+    ON markers(run_id, time_seconds);
+CREATE INDEX IF NOT EXISTS idx_markers_run_type
+    ON markers(run_id, marker_type);
 ```
+
+La base est ouverte en mode **WAL** (`journal_mode=WAL`, `synchronous=NORMAL`, `busy_timeout=5000`) pour améliorer la réactivité des lectures/écritures concurrentes et la robustesse en cas d'arrêt brutal.

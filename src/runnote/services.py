@@ -2,6 +2,7 @@
 
 from datetime import datetime
 import json
+import math
 from pathlib import Path
 from typing import Optional
 
@@ -98,7 +99,10 @@ class RunService:
 
     def save_playback_position(self, run_id: int, position_seconds: float) -> float:
         """Mémorise en SQLite l'instant où l'utilisateur s'est arrêté pour reprendre plus tard."""
-        clamped = max(0.0, round(float(position_seconds), 2))
+        value = float(position_seconds)
+        if not math.isfinite(value):
+            value = 0.0
+        clamped = max(0.0, round(value, 2))
         self.repo.update_run_position(run_id, clamped)
         return clamped
 
@@ -151,7 +155,13 @@ class MarkerService:
         label: str,
         description: str,
     ) -> tuple[float, str, str, str]:
-        clean_time = round(float(time_seconds), 2)
+        try:
+            value = float(time_seconds)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Le temps d'un marqueur doit être un nombre.") from exc
+        if not math.isfinite(value):
+            raise ValueError("Le temps d'un marqueur doit être un nombre fini.")
+        clean_time = round(value, 2)
         if clean_time < 0:
             raise ValueError("Le temps d'un marqueur doit être positif ou nul.")
 
@@ -195,11 +205,18 @@ class MarkerService:
     def list_markers(
         self, run_id: int, marker_type_filter: Optional[str] = None
     ) -> list[Marker]:
-        """Retourne les marqueurs d'une run triés par temps, avec filtre optionnel."""
-        markers = self.repo.get_markers_for_run(run_id)
-        if marker_type_filter and marker_type_filter in self.VALID_TYPES:
-            return [m for m in markers if m.marker_type == marker_type_filter]
-        return markers
+        """Retourne les marqueurs d'une run triés par temps, avec filtre SQL optionnel."""
+        if marker_type_filter in self.VALID_TYPES:
+            return self.repo.get_markers_for_run(run_id, marker_type_filter)
+        return self.repo.get_markers_for_run(run_id)
+
+    def count_markers(
+        self, run_id: int, marker_type_filter: Optional[str] = None
+    ) -> int:
+        """Compte les marqueurs d'une run, avec filtre optionnel."""
+        if marker_type_filter in self.VALID_TYPES:
+            return self.repo.count_markers_for_run(run_id, marker_type_filter)
+        return self.repo.count_markers_for_run(run_id)
 
     def edit_marker(self, marker: Marker) -> Marker:
         """Valide et enregistre les modifications d'un marqueur existant."""

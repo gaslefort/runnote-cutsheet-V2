@@ -64,6 +64,13 @@ class RunSummaryPanelWidget(QFrame):
         title.setObjectName("SectionTitle")
         layout.addWidget(title)
 
+        self._empty_hint = QLabel(
+            "Sélectionnez une run dans la bibliothèque pour éditer sa fiche.", self
+        )
+        self._empty_hint.setObjectName("EmptyHint")
+        self._empty_hint.setWordWrap(True)
+        layout.addWidget(self._empty_hint)
+
         form = QFormLayout()
         form.setSpacing(7)
 
@@ -80,6 +87,11 @@ class RunSummaryPanelWidget(QFrame):
         for status in RunStatus:
             self._status_combo.addItem(status.value)
         self._status_combo.setFocusPolicy(Qt.NoFocus)
+
+        self._date_edit.setToolTip("Date de la run (format AAAA-MM-JJ)")
+        self._category_edit.setToolTip("Catégorie, mode ou type de run")
+        self._time_edit.setToolTip("Temps final, score ou résultat de la run")
+        self._status_combo.setToolTip("Statut d'analyse de la run")
 
         form.addRow("Date :", self._date_edit)
         form.addRow("Catégorie :", self._category_edit)
@@ -99,11 +111,14 @@ class RunSummaryPanelWidget(QFrame):
         save_row = QHBoxLayout()
         self._save_btn = QPushButton("💾  Enregistrer la fiche", self)
         self._save_btn.setFocusPolicy(Qt.NoFocus)
+        self._save_btn.setToolTip("Enregistrer les modifications de la fiche dans SQLite")
         self._save_status_label = QLabel("", self)
         self._save_status_label.setObjectName("MutedText")
         save_row.addWidget(self._save_btn)
         save_row.addWidget(self._save_status_label, stretch=1)
         layout.addLayout(save_row)
+
+        layout.addWidget(self._divider())
 
         # Zone Export JSON / Markdown
         export_title = QLabel("📤  Exporter cette run", self)
@@ -113,13 +128,17 @@ class RunSummaryPanelWidget(QFrame):
         export_row = QHBoxLayout()
         self._export_json_btn = QPushButton("{ } JSON...", self)
         self._export_json_btn.setObjectName("SecondaryBtn")
+        self._export_json_btn.setToolTip("Exporter la run et ses marqueurs en JSON structuré")
         self._export_md_btn = QPushButton("📝 Markdown...", self)
         self._export_md_btn.setObjectName("SecondaryBtn")
+        self._export_md_btn.setToolTip("Exporter la run et ses marqueurs en Markdown lisible")
         for btn in (self._export_json_btn, self._export_md_btn):
             btn.setFocusPolicy(Qt.NoFocus)
         export_row.addWidget(self._export_json_btn)
         export_row.addWidget(self._export_md_btn)
         layout.addLayout(export_row)
+
+        layout.addWidget(self._divider())
 
         # Zone Sauvegarde / Restauration SQLite (toujours active même si aucune run ouverte)
         backup_title = QLabel("💾  Base de données locale", self)
@@ -129,13 +148,22 @@ class RunSummaryPanelWidget(QFrame):
         backup_row = QHBoxLayout()
         self._backup_btn = QPushButton("⬇ Sauvegarder...", self)
         self._backup_btn.setObjectName("SecondaryBtn")
+        self._backup_btn.setToolTip("Créer une copie de sauvegarde de la base SQLite locale")
         self._restore_btn = QPushButton("⬆ Restaurer...", self)
         self._restore_btn.setObjectName("WarningBtn")
+        self._restore_btn.setToolTip("Restaurer une sauvegarde SQLite (les vidéos disque restent intactes)")
         for btn in (self._backup_btn, self._restore_btn):
             btn.setFocusPolicy(Qt.NoFocus)
         backup_row.addWidget(self._backup_btn)
         backup_row.addWidget(self._restore_btn)
         layout.addLayout(backup_row)
+
+    @staticmethod
+    def _divider() -> QFrame:
+        divider = QFrame()
+        divider.setObjectName("Divider")
+        divider.setFixedHeight(1)
+        return divider
 
     def _connect_signals(self) -> None:
         self._date_edit.textChanged.connect(self._mark_dirty)
@@ -177,6 +205,7 @@ class RunSummaryPanelWidget(QFrame):
         self._current_run = run
         self._is_loading_form = True
         try:
+            self._empty_hint.setVisible(run is None or run.id is None)
             if run is None or run.id is None:
                 self._date_edit.clear()
                 self._category_edit.clear()
@@ -197,6 +226,11 @@ class RunSummaryPanelWidget(QFrame):
             self._is_dirty = False
         finally:
             self._is_loading_form = False
+
+    def discard_changes(self) -> None:
+        """Abandonne l'état modifié sans écrire (avant suppression ou restauration)."""
+        self._is_dirty = False
+        self._save_status_label.clear()
 
     def save_if_dirty(self) -> None:
         """Enregistre silencieusement si l'utilisateur a modifié des champs sans cliquer."""

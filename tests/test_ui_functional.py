@@ -141,6 +141,26 @@ class TestUIFunctional(unittest.TestCase):
                 return True
         return False
 
+    def test_empty_state_and_live_status_counts(self) -> None:
+        self.win = MainWindow(self.run_service, self.marker_service, self.export_service)
+        self.assertIs(self.win._library_stack.currentWidget(), self.win._empty_library_widget)
+        self.assertEqual(self.win._library_count_label.text(), "0 run")
+
+        video = self.tmp_path / "ui_run.avi"
+        _build_synthetic_mjpeg_avi(video, seconds=3, fps=10)
+        run = self.run_service.import_video(str(video), "Run UI")
+        assert run.id is not None
+        self.marker_service.create_marker(run.id, 2.0, MarkerType.SPLIT.value, "Marker 1")
+
+        self.win.refresh_runs_list(select_run_id=run.id)
+        self.assertIs(self.win._library_stack.currentWidget(), self.win._runs_list)
+        self.assertEqual(self.win._library_count_label.text(), "1 run")
+        self.assertIn("1 marqueur", self.win._status_runs_label.text())
+
+        self.marker_service.create_marker(run.id, 3.0, MarkerType.RESET.value, "Marker 2")
+        self.win._marker_panel.refresh_markers()
+        self.assertIn("2 marqueurs", self.win._status_runs_label.text())
+
     def test_volume_percentage_and_arrow_step_when_focused(self) -> None:
         self.win = MainWindow(self.run_service, self.marker_service, self.export_service)
         pw = self.win._player_widget

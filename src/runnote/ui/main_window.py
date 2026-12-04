@@ -3,9 +3,10 @@
 from pathlib import Path
 from typing import Optional
 
-from PySide6.QtCore import QEvent, QObject, Qt, QTimer
-from PySide6.QtGui import QCloseEvent, QColor
+from PySide6.QtCore import QEvent, QObject, QSize, Qt, QTimer
+from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import (
+    QAbstractItemView,
     QAbstractSpinBox,
     QApplication,
     QFileDialog,
@@ -20,7 +21,9 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QPlainTextEdit,
     QPushButton,
+    QScrollArea,
     QSplitter,
+    QStackedWidget,
     QStatusBar,
     QTabWidget,
     QTextEdit,
@@ -30,6 +33,7 @@ from PySide6.QtWidgets import (
 
 from ..models import VideoRun
 from ..services import ExportBackupService, MarkerService, RunService
+from .delegates import RUN_OBJECT_ROLE, RunItemDelegate
 from .marker_panel import MarkerPanelWidget
 from .player_widget import VideoPlayerWidget
 from .summary_panel import RunSummaryPanelWidget
@@ -63,6 +67,36 @@ QFrame#AlertBanner {
     border: 1px solid #EF4444;
     border-radius: 6px;
 }
+QFrame#TopBar {
+    background-color: #111C2E;
+    border: 1px solid #24344D;
+    border-radius: 10px;
+}
+QFrame#MetaFrame {
+    background-color: #111827;
+    border: 1px solid #374151;
+    border-radius: 6px;
+}
+QFrame#DetailFrame {
+    background-color: #111827;
+    border: 1px solid #374151;
+    border-radius: 6px;
+}
+QFrame#Divider {
+    background-color: #334155;
+    border: none;
+}
+QFrame#EmptyState {
+    background-color: transparent;
+    border: none;
+}
+QScrollArea#SummaryScroll {
+    background-color: transparent;
+    border: none;
+}
+QScrollArea#SummaryScroll > QWidget {
+    background-color: transparent;
+}
 
 /* ── Titres et texte secondaire ── */
 QLabel#SectionTitle {
@@ -75,8 +109,48 @@ QLabel#AppTitle {
     font-weight: bold;
     color: #60A5FA;
 }
+QLabel#AppSubtitle {
+    color: #94A3B8;
+    font-size: 12px;
+}
 QLabel#MutedText {
     color: #94A3B8;
+    font-size: 12px;
+}
+QLabel#LocalPill {
+    background-color: #064E3B;
+    color: #6EE7B7;
+    border: 1px solid #059669;
+    border-radius: 9px;
+    padding: 3px 10px;
+    font-size: 11px;
+    font-weight: 600;
+}
+QLabel#VersionPill {
+    background-color: #1E3A8A;
+    color: #BFDBFE;
+    border: 1px solid #2563EB;
+    border-radius: 9px;
+    padding: 3px 9px;
+    font-size: 11px;
+    font-weight: 700;
+}
+QLabel#CountPill {
+    background-color: #1E293B;
+    color: #93C5FD;
+    border: 1px solid #334155;
+    border-radius: 9px;
+    padding: 2px 9px;
+    font-size: 11px;
+    font-weight: 600;
+}
+QLabel#EmptyTitle {
+    color: #E2E8F0;
+    font-size: 14px;
+    font-weight: 600;
+}
+QLabel#EmptyHint {
+    color: #64748B;
     font-size: 12px;
 }
 
@@ -148,6 +222,13 @@ QPushButton#WarningBtn {
 QPushButton#WarningBtn:hover {
     background-color: #F59E0B;
 }
+QPushButton#PlayBtn:disabled,
+QPushButton#SecondaryBtn:disabled,
+QPushButton#DangerBtn:disabled,
+QPushButton#WarningBtn:disabled {
+    background-color: #334155;
+    color: #64748B;
+}
 
 /* ── Sliders (timeline + volume) ── */
 QSlider::groove:horizontal {
@@ -198,6 +279,11 @@ QLineEdit, QPlainTextEdit, QTextEdit, QComboBox {
 QLineEdit:focus, QPlainTextEdit:focus, QTextEdit:focus {
     border: 1px solid #60A5FA;
 }
+QLineEdit:disabled, QPlainTextEdit:disabled, QTextEdit:disabled, QComboBox:disabled {
+    background-color: #0B1220;
+    color: #64748B;
+    border-color: #1E293B;
+}
 QComboBox QAbstractItemView {
     background-color: #1E293B;
     color: #F3F4F6;
@@ -246,6 +332,22 @@ QStatusBar {
     font-size: 12px;
     border-top: 1px solid #1E293B;
 }
+QStatusBar::item {
+    border: none;
+}
+
+/* ── Séparateurs et info-bulles ── */
+QSplitter::handle {
+    background-color: transparent;
+    width: 6px;
+}
+QToolTip {
+    background-color: #1E293B;
+    color: #E5E7EB;
+    border: 1px solid #475569;
+    padding: 5px 8px;
+    border-radius: 4px;
+}
 
 /* ── Scrollbars ── */
 QScrollBar:vertical {
@@ -263,6 +365,22 @@ QScrollBar::handle:vertical:hover {
 }
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
     height: 0;
+}
+QScrollBar:horizontal {
+    background: #0F172A;
+    height: 8px;
+    border-radius: 4px;
+}
+QScrollBar::handle:horizontal {
+    background: #334155;
+    border-radius: 4px;
+    min-width: 30px;
+}
+QScrollBar::handle:horizontal:hover {
+    background: #475569;
+}
+QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {
+    width: 0;
 }
 """
 
@@ -283,8 +401,9 @@ class MainWindow(QMainWindow):
         self._current_run: Optional[VideoRun] = None
         self._runs_by_id: dict[int, VideoRun] = {}
 
-        self.setWindowTitle("🎮 RunNote & CutSheet V2")
-        self.resize(1280, 760)
+        self.setWindowTitle("🎮 RunNote & CutSheet V2 — Analyse locale de runs")
+        self.resize(1280, 780)
+        self.setMinimumSize(1080, 680)
         self.setStyleSheet(APP_STYLESHEET)
 
         self._build_ui()
@@ -333,15 +452,20 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(central)
         root_layout = QVBoxLayout(central)
         root_layout.setContentsMargins(12, 12, 12, 12)
+        root_layout.setSpacing(10)
+
+        root_layout.addWidget(self._build_top_bar())
 
         splitter = QSplitter(Qt.Horizontal, self)
-        root_layout.addWidget(splitter)
+        splitter.setChildrenCollapsible(False)
+        root_layout.addWidget(splitter, stretch=1)
 
         splitter.addWidget(self._build_library_panel())
         splitter.addWidget(self._build_player_panel())
 
         self._right_tabs = QTabWidget(self)
         self._right_tabs.setFocusPolicy(Qt.NoFocus)
+        self._right_tabs.setDocumentMode(True)
         self._marker_panel = MarkerPanelWidget(
             self.marker_service,
             get_current_time_cb=self._player_widget.current_time_seconds,
@@ -352,11 +476,22 @@ class MainWindow(QMainWindow):
             self.export_service,
             parent=self._right_tabs,
         )
+        self._summary_panel.setMinimumHeight(640)
+        self._summary_scroll = QScrollArea(self._right_tabs)
+        self._summary_scroll.setObjectName("SummaryScroll")
+        self._summary_scroll.setWidgetResizable(True)
+        self._summary_scroll.setFrameShape(QFrame.NoFrame)
+        self._summary_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self._summary_scroll.setWidget(self._summary_panel)
+
         self._right_tabs.addTab(self._marker_panel, "Marqueurs")
-        self._right_tabs.addTab(self._summary_panel, "Fiche & Export")
+        self._right_tabs.addTab(self._summary_scroll, "Fiche && Export")
 
         splitter.addWidget(self._right_tabs)
-        splitter.setSizes([270, 620, 380])
+        splitter.setStretchFactor(0, 0)
+        splitter.setStretchFactor(1, 1)
+        splitter.setStretchFactor(2, 0)
+        splitter.setSizes([280, 610, 390])
 
         # Barre d'état en bas de la fenêtre
         self._app_status_bar = QStatusBar(self)
@@ -369,6 +504,30 @@ class MainWindow(QMainWindow):
         self._app_status_bar.addWidget(self._status_runs_label, stretch=1)
         self._app_status_bar.addPermanentWidget(self._status_shortcut_label)
 
+    def _build_top_bar(self) -> QFrame:
+        bar = QFrame(self)
+        bar.setObjectName("TopBar")
+        layout = QHBoxLayout(bar)
+        layout.setContentsMargins(14, 8, 14, 8)
+        layout.setSpacing(10)
+
+        title = QLabel("RunNote & CutSheet", bar)
+        title.setObjectName("AppTitle")
+        version = QLabel("V2", bar)
+        version.setObjectName("VersionPill")
+        subtitle = QLabel("Analyse locale de runs & cuts", bar)
+        subtitle.setObjectName("AppSubtitle")
+
+        layout.addWidget(title)
+        layout.addWidget(version)
+        layout.addWidget(subtitle)
+        layout.addStretch(1)
+
+        local_badge = QLabel("🔒  100 % local", bar)
+        local_badge.setObjectName("LocalPill")
+        layout.addWidget(local_badge)
+        return bar
+
     def _build_library_panel(self) -> QFrame:
         panel = QFrame(self)
         panel.setObjectName("PanelCard")
@@ -376,21 +535,65 @@ class MainWindow(QMainWindow):
         layout.setContentsMargins(12, 12, 12, 12)
         layout.setSpacing(8)
 
+        header_row = QHBoxLayout()
         title = QLabel("📂  Bibliothèque des runs", panel)
         title.setObjectName("SectionTitle")
-        layout.addWidget(title)
+        self._library_count_label = QLabel("0 run", panel)
+        self._library_count_label.setObjectName("CountPill")
+        self._library_count_label.setToolTip("Nombre de runs enregistrées")
+        header_row.addWidget(title, stretch=1)
+        header_row.addWidget(self._library_count_label)
+        layout.addLayout(header_row)
 
         self._import_btn = QPushButton("＋  Importer une vidéo", panel)
+        self._import_btn.setToolTip(
+            "Référencer une vidéo locale sans la copier ni la modifier sur le disque"
+        )
         layout.addWidget(self._import_btn)
 
         self._runs_list = QListWidget(panel)
-        layout.addWidget(self._runs_list, stretch=1)
+        self._runs_list.setItemDelegate(RunItemDelegate(self._runs_list))
+        self._runs_list.setUniformItemSizes(True)
+        self._runs_list.setMouseTracking(True)
+        self._runs_list.setVerticalScrollMode(QAbstractItemView.ScrollPerPixel)
+        self._runs_list.setAccessibleName("Bibliothèque des runs")
+
+        self._empty_library_widget = QFrame(panel)
+        self._empty_library_widget.setObjectName("EmptyState")
+        empty_layout = QVBoxLayout(self._empty_library_widget)
+        empty_layout.setContentsMargins(18, 18, 18, 18)
+        empty_layout.setSpacing(6)
+        empty_icon = QLabel("🎬", self._empty_library_widget)
+        empty_icon.setAlignment(Qt.AlignCenter)
+        empty_icon.setStyleSheet("font-size: 34px;")
+        empty_title = QLabel("Aucune vidéo dans la bibliothèque", self._empty_library_widget)
+        empty_title.setObjectName("EmptyTitle")
+        empty_title.setAlignment(Qt.AlignCenter)
+        empty_hint = QLabel(
+            "Importez un fichier vidéo pour commencer à annoter vos runs.",
+            self._empty_library_widget,
+        )
+        empty_hint.setObjectName("EmptyHint")
+        empty_hint.setAlignment(Qt.AlignCenter)
+        empty_hint.setWordWrap(True)
+        empty_layout.addStretch(1)
+        empty_layout.addWidget(empty_icon)
+        empty_layout.addWidget(empty_title)
+        empty_layout.addWidget(empty_hint)
+        empty_layout.addStretch(1)
+
+        self._library_stack = QStackedWidget(panel)
+        self._library_stack.addWidget(self._runs_list)
+        self._library_stack.addWidget(self._empty_library_widget)
+        layout.addWidget(self._library_stack, stretch=1)
 
         actions_row1 = QHBoxLayout()
         self._rename_btn = QPushButton("✏️ Renommer", panel)
         self._rename_btn.setObjectName("SecondaryBtn")
+        self._rename_btn.setToolTip("Modifier l'alias d'affichage (le fichier disque reste intact)")
         self._relocate_btn = QPushButton("📁 Relocaliser", panel)
         self._relocate_btn.setObjectName("WarningBtn")
+        self._relocate_btn.setToolTip("Réassocier la run à un fichier vidéo déplacé")
         actions_row1.addWidget(self._rename_btn)
         actions_row1.addWidget(self._relocate_btn)
         layout.addLayout(actions_row1)
@@ -398,8 +601,12 @@ class MainWindow(QMainWindow):
         actions_row2 = QHBoxLayout()
         self._refresh_btn = QPushButton("🔄 Vérifier", panel)
         self._refresh_btn.setObjectName("SecondaryBtn")
+        self._refresh_btn.setToolTip("Vérifier la présence des fichiers vidéo sur le disque")
         self._remove_btn = QPushButton("🗑️ Retirer", panel)
         self._remove_btn.setObjectName("DangerBtn")
+        self._remove_btn.setToolTip(
+            "Retirer la run de la bibliothèque (la vidéo reste toujours sur le disque)"
+        )
         actions_row2.addWidget(self._refresh_btn)
         actions_row2.addWidget(self._remove_btn)
         layout.addLayout(actions_row2)
@@ -452,9 +659,7 @@ class MainWindow(QMainWindow):
 
         # Métadonnées d'origine (montre que le fichier disque n'est jamais modifié)
         meta_frame = QFrame(panel)
-        meta_frame.setStyleSheet(
-            "background-color: #111827; border: 1px solid #374151; border-radius: 6px;"
-        )
+        meta_frame.setObjectName("MetaFrame")
         meta_layout = QVBoxLayout(meta_frame)
         meta_layout.setContentsMargins(10, 8, 10, 8)
         meta_layout.setSpacing(3)
@@ -486,6 +691,7 @@ class MainWindow(QMainWindow):
         self._player_widget.playback_paused.connect(self._on_playback_paused)
         self._player_widget.playback_stopped.connect(self._on_playback_stopped)
         self._marker_panel.marker_selected_seek.connect(self._on_marker_seek_requested)
+        self._marker_panel.markers_changed.connect(self._update_status_bar)
         self._summary_panel.database_restored.connect(self._on_database_restored)
 
     def _set_run_actions_enabled(self, enabled: bool) -> None:
@@ -523,11 +729,7 @@ class MainWindow(QMainWindow):
         saved = self.run_service.save_playback_position(self._current_run.id, pos)
         self._current_run.last_position_seconds = saved
         self._update_last_pos_display(self._current_run)
-        for row in range(self._runs_list.count()):
-            item = self._runs_list.item(row)
-            if item.data(Qt.UserRole) == self._current_run.id:
-                item.setText(self._format_run_item_text(self._current_run))
-                break
+        self._runs_list.viewport().update()
 
     def _on_playback_paused(self, position_seconds: float) -> None:
         self._save_current_position(override_seconds=position_seconds)
@@ -546,16 +748,19 @@ class MainWindow(QMainWindow):
         self._marker_panel.open_add_marker_dialog()
 
     def _update_status_bar(self) -> None:
-        """Met à jour la barre d'état avec le nombre de vidéos et de marqueurs."""
-        n_runs = self._runs_list.count()
+        """Met à jour la barre d'état avec les compteurs de runs et de marqueurs."""
+        n_runs = len(self._runs_by_id)
+        n_missing = sum(1 for run in self._runs_by_id.values() if not run.is_available)
         n_markers = 0
         if self._current_run and self._current_run.id is not None:
-            n_markers = len(self.marker_service.list_markers(self._current_run.id))
-        self._status_runs_label.setText(
-            f"  {n_runs} vidéo{'s' if n_runs != 1 else ''} en bibliothèque"
-            f"  ·  {n_markers} marqueur{'s' if n_markers != 1 else ''}"
-            f"  ·  base : runnote.db"
-        )
+            n_markers = self.marker_service.count_markers(self._current_run.id)
+
+        parts = [f"{n_runs} vidéo{'s' if n_runs > 1 else ''}"]
+        if n_missing:
+            parts.append(f"{n_missing} introuvable{'s' if n_missing > 1 else ''}")
+        parts.append(f"{n_markers} marqueur{'s' if n_markers > 1 else ''}")
+        parts.append("SQLite local")
+        self._status_runs_label.setText("  " + "  ·  ".join(parts))
 
     def refresh_runs_list(
         self, select_run_id: Optional[int] = None, force_reload: bool = False
@@ -567,14 +772,22 @@ class MainWindow(QMainWindow):
         runs = self.run_service.list_runs()
         self._runs_by_id = {r.id: r for r in runs if r.id is not None}
 
+        self._library_count_label.setText(
+            f"{len(runs)} run{'s' if len(runs) > 1 else ''}"
+        )
+        self._library_stack.setCurrentWidget(
+            self._runs_list if runs else self._empty_library_widget
+        )
+
         self._runs_list.blockSignals(True)
         self._runs_list.clear()
         selected_row = -1
         for idx, run in enumerate(runs):
             item = QListWidgetItem(self._format_run_item_text(run))
             item.setData(Qt.UserRole, run.id)
-            if not run.is_available:
-                item.setForeground(QColor("#FCA5A5"))
+            item.setData(RUN_OBJECT_ROLE, run)
+            item.setSizeHint(QSize(0, RunItemDelegate.ROW_HEIGHT))
+            item.setToolTip(f"{run.display_title()}\n{run.file_path}")
             self._runs_list.addItem(item)
             if target_id is not None and run.id == target_id:
                 selected_row = idx
@@ -756,7 +969,7 @@ class MainWindow(QMainWindow):
 
         self.run_service.remove_from_library(self._current_run.id)
         self._current_run = None
-        self._summary_panel._is_dirty = False
+        self._summary_panel.discard_changes()
         self._summary_panel.set_run(None)
         self.refresh_runs_list()
 

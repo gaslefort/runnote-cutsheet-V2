@@ -140,10 +140,41 @@ class TestDatabaseAndServices(unittest.TestCase):
         assert run.id is not None
 
         self.assertEqual(self.run_service.save_playback_position(run.id, -10.0), 0.0)
+        self.assertEqual(
+            self.run_service.save_playback_position(run.id, float("nan")), 0.0
+        )
         self.assertEqual(self.run_service.save_playback_position(run.id, 125.432), 125.43)
         reloaded = self.run_service.get_run(run.id)
         assert reloaded is not None
         self.assertEqual(reloaded.last_position_seconds, 125.43)
+
+    def test_marker_count_filter_and_sqlite_optimizations(self) -> None:
+        video = self._create_dummy_video("counts.mp4")
+        run = self.run_service.import_video(str(video), "Counts")
+        assert run.id is not None
+
+        self.marker_service.create_marker(run.id, 10.0, MarkerType.SPLIT.value, "Split 1")
+        self.marker_service.create_marker(run.id, 20.0, MarkerType.RESET.value, "Reset")
+        self.marker_service.create_marker(run.id, 30.0, MarkerType.SPLIT.value, "Split 2")
+
+        self.assertEqual(self.marker_service.count_markers(run.id), 3)
+        self.assertEqual(
+            self.marker_service.count_markers(run.id, MarkerType.SPLIT.value), 2
+        )
+        filtered = self.marker_service.list_markers(run.id, MarkerType.SPLIT.value)
+        self.assertEqual([marker.label for marker in filtered], ["Split 1", "Split 2"])
+
+        conn = sqlite3.connect(self.repo.db_path)
+        try:
+            journal_mode = conn.execute("PRAGMA journal_mode").fetchone()[0]
+            indexes = {
+                row[1] for row in conn.execute("PRAGMA index_list('markers')").fetchall()
+            }
+        finally:
+            conn.close()
+        self.assertEqual(journal_mode.lower(), "wal")
+        self.assertIn("idx_markers_run_time", indexes)
+        self.assertIn("idx_markers_run_type", indexes)
 
     def test_markers_crud_sorting_filter_and_validation(self) -> None:
         video = self._create_dummy_video()
@@ -170,6 +201,10 @@ class TestDatabaseAndServices(unittest.TestCase):
 
         with self.assertRaises(ValueError):
             self.marker_service.create_marker(run.id, -1.0, MarkerType.CLIP.value, "Négatif")
+        with self.assertRaises(ValueError):
+            self.marker_service.create_marker(run.id, float("nan"), MarkerType.CLIP.value, "NaN")
+        with self.assertRaises(ValueError):
+            self.marker_service.create_marker(run.id, float("inf"), MarkerType.CLIP.value, "Infini")
         with self.assertRaises(ValueError):
             self.marker_service.create_marker(run.id, 5.0, MarkerType.CLIP.value, "   ")
         with self.assertRaises(ValueError):

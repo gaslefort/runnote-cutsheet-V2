@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Optional
 
 from PySide6.QtCore import Qt, QTimer, QUrl, Signal
-from PySide6.QtGui import QColor, QImage, QPainter, QPaintEvent, QPalette, QPixmap
+from PySide6.QtGui import QColor, QFont, QImage, QPainter, QPaintEvent, QPalette, QPixmap
 from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer, QVideoFrame
 from PySide6.QtMultimediaWidgets import QVideoWidget
 from PySide6.QtWidgets import (
@@ -52,6 +52,16 @@ class _PausedFrameWidget(QWidget):
             x = (self.width() - scaled.width()) // 2
             y = (self.height() - scaled.height()) // 2
             painter.drawPixmap(x, y, scaled)
+        else:
+            painter.setPen(QColor("#475569"))
+            font = QFont(self.font())
+            font.setPointSizeF(max(11.0, self.font().pointSizeF() + 1.0))
+            painter.setFont(font)
+            painter.drawText(
+                self.rect(),
+                Qt.AlignCenter,
+                "Aucune vidéo chargée\nImportez ou sélectionnez une run dans la bibliothèque",
+            )
 
 
 class VideoPlayerWidget(QWidget):
@@ -145,6 +155,14 @@ class VideoPlayerWidget(QWidget):
         for btn in (self._play_pause_btn, self._stop_btn, self._back_5s_btn, self._fwd_5s_btn):
             btn.setFocusPolicy(Qt.NoFocus)
 
+        self._play_pause_btn.setToolTip("Lire / Pause (Espace)")
+        self._stop_btn.setToolTip("Arrêter la lecture et remettre la reprise à zéro")
+        self._back_5s_btn.setToolTip("Reculer de 5 secondes")
+        self._fwd_5s_btn.setToolTip("Avancer de 5 secondes")
+        self._position_slider.setToolTip(
+            "Timeline — cliquez ou glissez pour naviguer dans la vidéo"
+        )
+        self._position_slider.setAccessibleName("Timeline de lecture")
         self._status_label = QLabel("", self)
         self._status_label.setObjectName("MutedText")
 

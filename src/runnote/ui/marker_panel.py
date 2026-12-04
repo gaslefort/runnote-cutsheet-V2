@@ -2,9 +2,9 @@
 
 from typing import Callable, Optional
 
-from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QColor
+from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtWidgets import (
+    QAbstractItemView,
     QComboBox,
     QDialog,
     QDialogButtonBox,
@@ -26,19 +26,12 @@ from ..models import (
     Marker,
     MarkerType,
     VideoRun,
+    format_iso_datetime_for_display,
     format_seconds_precise,
     parse_timecode,
 )
 from ..services import MarkerService
-
-
-TYPE_COLORS = {
-    MarkerType.SPLIT.value: "#6EE7B7",
-    MarkerType.RESET.value: "#FCA5A5",
-    MarkerType.CLIP.value: "#93C5FD",
-    MarkerType.EFFET.value: "#FCD34D",
-    MarkerType.AUTRE.value: "#D1D5DB",
-}
+from .delegates import MARKER_OBJECT_ROLE, MarkerItemDelegate
 
 
 class _MarkerDialog(QDialog):
@@ -127,6 +120,7 @@ class MarkerPanelWidget(QFrame):
     """Panneau affichant et gérant les marqueurs temporels d'une run sélectionnée."""
 
     marker_selected_seek = Signal(float)
+    markers_changed = Signal()
 
     def __init__(
         self,
@@ -153,29 +147,40 @@ class MarkerPanelWidget(QFrame):
         header_row = QHBoxLayout()
         title = QLabel("📍  Marqueurs temporels", self)
         title.setObjectName("SectionTitle")
+        self._count_label = QLabel("0", self)
+        self._count_label.setObjectName("CountPill")
+        self._count_label.setToolTip("Nombre de marqueurs affichés")
         self._filter_combo = QComboBox(self)
         self._filter_combo.addItem("Tous")
         for mtype in MarkerType:
             self._filter_combo.addItem(mtype.value)
         self._filter_combo.setFocusPolicy(Qt.NoFocus)
+        self._filter_combo.setToolTip("Filtrer les marqueurs par type")
 
         header_row.addWidget(title, stretch=1)
+        header_row.addWidget(self._count_label)
         header_row.addWidget(self._filter_combo)
         layout.addLayout(header_row)
 
         self._add_btn = QPushButton("＋  Marqueur à l'instant courant", self)
         self._add_btn.setFocusPolicy(Qt.NoFocus)
+        self._add_btn.setToolTip("Ajouter un marqueur au timecode courant (raccourci : M)")
         layout.addWidget(self._add_btn)
 
         self._markers_list = QListWidget(self)
-        self._markers_list.setToolTip("Cliquez sur un marqueur pour sauter à son instant dans la vidéo")
+        self._markers_list.setItemDelegate(MarkerItemDelegate(self._markers_list))
+        self._markers_list.setUniformItemSizes(True)
+        self._markers_list.setMouseTracking(True)
+        self._markers_list.setVerticalScrollMode(QAbstractItemView.ScrollPerPixel)
+        self._markers_list.setAccessibleName("Liste des marqueurs")
+        self._markers_list.setToolTip(
+            "Clic : sauter à l'instant du marqueur · Double-clic : modifier"
+        )
         layout.addWidget(self._markers_list, stretch=1)
 
         # Détail du marqueur sélectionné
         detail_frame = QFrame(self)
-        detail_frame.setStyleSheet(
-            "background-color: #111827; border: 1px solid #374151; border-radius: 6px;"
-        )
+        detail_frame.setObjectName("DetailFrame")
         detail_layout = QVBoxLayout(detail_frame)
         detail_layout.setContentsMargins(8, 6, 8, 6)
         detail_layout.setSpacing(2)
@@ -189,8 +194,10 @@ class MarkerPanelWidget(QFrame):
         actions_row = QHBoxLayout()
         self._edit_btn = QPushButton("✏️ Modifier", self)
         self._edit_btn.setObjectName("SecondaryBtn")
+        self._edit_btn.setToolTip("Modifier le marqueur sélectionné (double-clic)")
         self._delete_btn = QPushButton("🗑️ Supprimer", self)
         self._delete_btn.setObjectName("DangerBtn")
+        self._delete_btn.setToolTip("Supprimer le marqueur sélectionné")
         for btn in (self._edit_btn, self._delete_btn):
             btn.setFocusPolicy(Qt.NoFocus)
         actions_row.addWidget(self._edit_btn)
@@ -203,6 +210,7 @@ class MarkerPanelWidget(QFrame):
         self._delete_btn.clicked.connect(self._on_delete_clicked)
         self._filter_combo.currentTextChanged.connect(lambda _t: self.refresh_markers())
         self._markers_list.itemClicked.connect(self._on_item_clicked)
+        self._markers_list.itemDoubleClicked.connect(lambda _item: self._on_edit_clicked())
         self._markers_list.currentItemChanged.connect(self._on_current_item_changed)
 
     def _set_run_controls_enabled(self, enabled: bool) -> None:
@@ -227,12 +235,14 @@ class MarkerPanelWidget(QFrame):
         self._markers_list.blockSignals(True)
         self._markers_list.clear()
         self._markers_by_id.clear()
+        self._count_label.setText("0")
         self._edit_btn.setEnabled(False)
         self._delete_btn.setEnabled(False)
 
         if self._current_run is None or self._current_run.id is None:
             self._markers_list.blockSignals(False)
             self._detail_label.setText("Aucune vidéo sélectionnée.")
+            self.markers_changed.emit()
             return
 
         selected_filter = self._filter_combo.currentText()
@@ -240,6 +250,7 @@ class MarkerPanelWidget(QFrame):
         markers = self._marker_service.list_markers(
             self._current_run.id, marker_type_filter=type_filter
         )
+        self._count_label.setText(str(len(markers)))
 
         selected_row = -1
         for idx, marker in enumerate(markers):
@@ -249,10 +260,10 @@ class MarkerPanelWidget(QFrame):
             text = f"[{marker.formatted_timecode()}]  ({marker.marker_type})  {marker.label}"
             item = QListWidgetItem(text)
             item.setData(Qt.UserRole, marker.id)
-            color = TYPE_COLORS.get(marker.marker_type, "#E5E7EB")
-            item.setForeground(QColor(color))
-            if marker.description:
-                item.setToolTip(marker.description)
+            item.setData(MARKER_OBJECT_ROLE, marker)
+            item.setSizeHint(QSize(0, MarkerItemDelegate.ROW_HEIGHT))
+            tooltip = marker.description or marker.label
+            item.setToolTip(tooltip)
             self._markers_list.addItem(item)
             if select_marker_id is not None and marker.id == select_marker_id:
                 selected_row = idx
@@ -263,12 +274,13 @@ class MarkerPanelWidget(QFrame):
             self._markers_list.setCurrentRow(selected_row)
         elif not markers:
             self._detail_label.setText(
-                "Aucun marqueur pour cette run. Lance la lecture et clique sur « + Ajouter un marqueur »."
+                "Aucun marqueur pour cette run. Lancez la lecture puis utilisez « + Marqueur »."
             )
         else:
             self._detail_label.setText(
-                f"{len(markers)} marqueur(s) — clique sur un marqueur pour y sauter."
+                f"{len(markers)} marqueur(s) — cliquez sur un marqueur pour y sauter."
             )
+        self.markers_changed.emit()
 
     def _selected_marker(self) -> Optional[Marker]:
         item = self._markers_list.currentItem()
@@ -289,8 +301,11 @@ class MarkerPanelWidget(QFrame):
         if marker is None:
             return
         desc = marker.description if marker.description else "Aucune description."
+        created = format_iso_datetime_for_display(marker.created_at)
         self._detail_label.setText(
-            f"{marker.marker_type} à {format_seconds_precise(marker.time_seconds)} — {desc}"
+            f"{marker.marker_type} à {format_seconds_precise(marker.time_seconds)}\n"
+            f"{desc}\n"
+            f"Créé le {created}"
         )
 
     def _on_item_clicked(self, item: QListWidgetItem) -> None:
@@ -324,10 +339,12 @@ class MarkerPanelWidget(QFrame):
             QMessageBox.warning(self, "Ajout impossible", str(exc))
             return
 
-        # Si un filtre actif masque le type ajouté, repasser sur "Tous"
+        # Si un filtre actif masque le type ajouté, repasser sur "Tous" sans double refresh
         active_filter = self._filter_combo.currentText()
         if active_filter != "Tous" and active_filter != created.marker_type:
+            self._filter_combo.blockSignals(True)
             self._filter_combo.setCurrentText("Tous")
+            self._filter_combo.blockSignals(False)
         self.refresh_markers(select_marker_id=created.id)
 
     def _on_edit_clicked(self) -> None:

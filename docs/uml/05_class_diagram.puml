@@ -1,4 +1,4 @@
-@startuml
+﻿@startuml
 title Diagramme de classes (adapté au stockage SQLite) - RunNote & CutSheet (V2)
 
 skinparam shadowing false
@@ -34,12 +34,15 @@ package "Modèle métier (Entités persistées)" {
         - virtual_alias : str
         - run_date : str
         - category : str
+        - run_time : str
         - status : RunStatus
         - notes : str
+        - last_position_seconds : float
         - created_at : str
         - updated_at : str
         - is_available : bool
         + display_title() : str
+        + formatted_last_position() : str
         + check_file_exists() : bool
     }
 
@@ -62,15 +65,18 @@ package "Accès aux données (DAO / SQLite)" {
         + create_run(run : VideoRun) : VideoRun
         + get_all_runs() : List<VideoRun>
         + get_run_by_id(run_id : int) : VideoRun
+        + get_run_by_path(file_path : str) : VideoRun
         + update_run_alias(run_id : int, alias : str) : void
-        + update_run_path(run_id : int, new_path : str, new_filename : str) : void
+        + update_run_position(run_id : int, seconds : float) : void
+        + update_run_path(run_id : int, ...) : void
         + update_run_summary(run : VideoRun) : void
         + delete_run(run_id : int) : void
         + add_marker(marker : Marker) : Marker
-        + get_markers_for_run(run_id : int) : List<Marker>
+        + get_markers_for_run(run_id : int, filter : str) : List<Marker>
+        + count_markers_for_run(run_id : int, filter : str) : int
         + update_marker(marker : Marker) : void
         + delete_marker(marker_id : int) : void
-        + backup_to(dest_path : Path) : void
+        + backup_to(dest_path : Path) : Path
         + restore_from(src_path : Path) : void
     }
 }
@@ -80,18 +86,21 @@ package "Logique métier (Services)" {
         - repo : SQLiteRepository
         + import_video(file_path : str, alias : str) : VideoRun
         + list_runs() : List<VideoRun>
+        + get_run(run_id : int) : VideoRun
         + verify_availability(run : VideoRun) : bool
-        + rename_virtually(run_id : int, new_alias : str) : void
+        + rename_virtually(run_id : int, new_alias : str) : VideoRun
         + relocate_video(run_id : int, new_path : str) : VideoRun
-        + save_run_summary(run : VideoRun) : void
+        + save_playback_position(run_id : int, seconds : float) : float
+        + save_run_summary(run_id : int, ...) : VideoRun
         + remove_from_library(run_id : int) : void
     }
 
     class MarkerService <<Service>> {
         - repo : SQLiteRepository
-        + create_marker(run_id : int, time_s : float, m_type : MarkerType, label : str, desc : str) : Marker
-        + list_markers(run_id : int) : List<Marker>
-        + edit_marker(marker : Marker) : void
+        + create_marker(run_id : int, ...) : Marker
+        + list_markers(run_id : int, filter : str) : List<Marker>
+        + count_markers(run_id : int, filter : str) : int
+        + edit_marker(marker : Marker) : Marker
         + remove_marker(marker_id : int) : void
         + format_timecode(seconds : float) : str
     }
@@ -110,22 +119,49 @@ package "Présentation (UI PySide6)" {
         - run_service : RunService
         - marker_service : MarkerService
         - export_service : ExportBackupService
+        - current_run : VideoRun
+        - runs_by_id : Map<int, VideoRun>
         - player_widget : VideoPlayerWidget
-        + on_import_clicked() : void
-        + on_relocate_clicked() : void
-        + on_add_marker_clicked() : void
-        + on_marker_clicked(marker : Marker) : void
-        + on_export_clicked() : void
+        - marker_panel : MarkerPanelWidget
+        - summary_panel : RunSummaryPanelWidget
+        + refresh_runs_list() : void
+        - _on_import_clicked() : void
+        - _on_relocate_clicked() : void
+        - _on_quick_add_marker() : void
+        - _on_marker_seek_requested(seconds : float) : void
+        - _update_status_bar() : void
     }
 
     class VideoPlayerWidget <<UI>> {
         - media_player : QMediaPlayer
         - audio_output : QAudioOutput
         - video_widget : QVideoWidget
-        + load_video(file_path : str) : void
+        + load_video(file_path : str, start : float) : void
+        + clear_video() : void
         + toggle_play_pause() : void
+        + stop() : void
         + seek_to(seconds : float) : void
+        + step_seconds(delta : float) : void
         + current_time_seconds() : float
+        + is_playing() : bool
+        + can_save_position() : bool
+    }
+
+    class MarkerPanelWidget <<UI>> {
+        - marker_service : MarkerService
+        - current_run : VideoRun
+        + set_run(run : VideoRun) : void
+        + refresh_markers(select_id : int) : void
+        + open_add_marker_dialog() : void
+    }
+
+    class RunSummaryPanelWidget <<UI>> {
+        - run_service : RunService
+        - export_service : ExportBackupService
+        + set_run(run : VideoRun) : void
+        + save_summary() : void
+        + save_if_dirty() : void
+        + discard_changes() : void
     }
 }
 
@@ -144,6 +180,8 @@ ExportBackupService ..> VideoRun : exporte
 ExportBackupService ..> Marker : exporte
 
 MainWindow *-- "1" VideoPlayerWidget : intègre >
+MainWindow *-- "1" MarkerPanelWidget : intègre >
+MainWindow *-- "1" RunSummaryPanelWidget : intègre >
 MainWindow --> RunService
 MainWindow --> MarkerService
 MainWindow --> ExportBackupService
@@ -152,6 +190,8 @@ note bottom of SQLiteRepository
   Base SQLite locale (runnote.db) :
   - Table runs (1 ligne = 1 vidéo référencée par file_path)
   - Table markers (FK run_id -> runs.id ON DELETE CASCADE)
+  - Index (run_id, time_seconds) et (run_id, marker_type)
+  - Mode WAL pour des lectures/écritures plus fluides
   Les fichiers vidéo (.mp4, .mkv, .mov...) ne sont
   JAMAIS stockés en base ni modifiés sur le disque.
 end note

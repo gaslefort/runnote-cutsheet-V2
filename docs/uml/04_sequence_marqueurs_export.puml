@@ -55,7 +55,7 @@ deactivate UI
 == Partie C : Export de la run et des marqueurs en JSON ou Markdown ==
 User -> UI : Cliquer "Exporter (JSON / Markdown)" et choisir destination
 activate UI
-UI -> ESvc : export_run(run_id, output_path, fmt)
+UI -> ESvc : export_json(run_id, output_path)\nou export_markdown(run_id, output_path)
 activate ESvc
 ESvc -> Repo : get_run_by_id(run_id) + get_markers_for_run(run_id)
 activate Repo

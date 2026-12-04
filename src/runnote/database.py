@@ -36,6 +36,11 @@ CREATE TABLE IF NOT EXISTS markers (
     created_at   TEXT NOT NULL,
     FOREIGN KEY (run_id) REFERENCES runs(id) ON DELETE CASCADE
 );
+
+CREATE INDEX IF NOT EXISTS idx_markers_run_time
+    ON markers(run_id, time_seconds);
+CREATE INDEX IF NOT EXISTS idx_markers_run_type
+    ON markers(run_id, marker_type);
 """
 
 
@@ -54,6 +59,10 @@ class SQLiteRepository:
         conn = sqlite3.connect(self.db_path)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys = ON;")
+        conn.execute("PRAGMA busy_timeout = 5000;")
+        conn.execute("PRAGMA synchronous = NORMAL;")
+        if str(self.db_path) != ":memory:":
+            conn.execute("PRAGMA journal_mode = WAL;")
         try:
             yield conn
             conn.commit()
@@ -260,14 +269,32 @@ class SQLiteRepository:
             marker.created_at = created_at
             return marker
 
-    def get_markers_for_run(self, run_id: int) -> list[Marker]:
-        """Retourne tous les marqueurs d'une run triés par ordre chronologique."""
+    def get_markers_for_run(
+        self, run_id: int, marker_type_filter: Optional[str] = None
+    ) -> list[Marker]:
+        """Retourne les marqueurs d'une run triés chronologiquement, avec filtre SQL optionnel."""
+        query = "SELECT * FROM markers WHERE run_id = ?"
+        params: list[object] = [run_id]
+        if marker_type_filter:
+            query += " AND marker_type = ?"
+            params.append(marker_type_filter)
+        query += " ORDER BY time_seconds ASC, id ASC"
         with self._connect() as conn:
-            rows = conn.execute(
-                "SELECT * FROM markers WHERE run_id = ? ORDER BY time_seconds ASC, id ASC",
-                (run_id,),
-            ).fetchall()
+            rows = conn.execute(query, params).fetchall()
             return [self._row_to_marker(row) for row in rows]
+
+    def count_markers_for_run(
+        self, run_id: int, marker_type_filter: Optional[str] = None
+    ) -> int:
+        """Compte les marqueurs d'une run sans charger leurs objets en mémoire."""
+        query = "SELECT COUNT(*) FROM markers WHERE run_id = ?"
+        params: list[object] = [run_id]
+        if marker_type_filter:
+            query += " AND marker_type = ?"
+            params.append(marker_type_filter)
+        with self._connect() as conn:
+            row = conn.execute(query, params).fetchone()
+            return int(row[0]) if row else 0
 
     def update_marker(self, marker: Marker) -> None:
         """Met à jour un marqueur existant."""

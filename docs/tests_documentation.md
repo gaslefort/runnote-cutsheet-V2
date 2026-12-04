@@ -36,13 +36,15 @@ Aucun outil externe payant ou serveur n'est requis : la suite utilise `unittest`
 | `test_detect_missing_file_and_relocate_preserves_markers_and_notes` | Fichier déplacé/renommé sur disque puis relocalisé | `is_available` bascule `False` $\rightarrow$ `True` ; alias, fiche et marqueurs conservés |
 | `test_remove_from_library_keeps_disk_file_and_cascades_markers` | Suppression de la bibliothèque (`ON DELETE CASCADE`) | Entrée et marqueurs supprimés en BDD ; fichier vidéo intact sur disque |
 | `test_legacy_database_migration_preserves_existing_runs` | Migration automatique d'une ancienne base sans `last_position_seconds` / `run_time` | Anciennes runs conservées avec valeurs par défaut |
-| `test_playback_position_save_and_clamp` | Sauvegarde de la reprise de lecture (et bornage $\ge 0$) | Valeur persistée en SQLite |
-| `test_markers_crud_sorting_filter_and_validation` | Ajout, tri chronologique, filtre par type, édition, suppression, validations | Tri exact ; rejet temps négatif / label vide / type invalide |
+| `test_playback_position_save_and_clamp` | Sauvegarde de la reprise de lecture (bornage $\ge 0$, rejet `NaN`) | Valeur persistée en SQLite |
+| `test_marker_count_filter_and_sqlite_optimizations` | Comptage des marqueurs, filtre SQL par type, mode WAL et index `(run_id, time_seconds)` / `(run_id, marker_type)` | Comptes exacts, filtres corrects, index présents, journal en mode WAL |
+| `test_markers_crud_sorting_filter_and_validation` | Ajout, tri chronologique, filtre par type, édition, suppression, validations | Tri exact ; rejet temps négatif / `NaN` / infini / label vide / type invalide |
 | `test_exports_and_backup_restore` | Export JSON/Markdown (échappement `\|`), sauvegarde BDD, rejet fichier corrompu/étranger, restauration complète | Fichiers lisibles ; restauration restaure run + marqueurs ; mauvais fichiers rejetés |
 
 ### C. `tests/test_ui_functional.py` — Scénarios fonctionnels de l'interface PySide6
 | Test | Scénario simulé | Résultat attendu |
 | :--- | :--- | :--- |
+| `test_empty_state_and_live_status_counts` | Bibliothèque vide puis import d'une run + ajout de marqueurs | État vide affiché, compteur de runs et barre d'état mis à jour en temps réel |
 | `test_volume_percentage_and_arrow_step_when_focused` | Focus sur le slider audio + touches `←` et `→` | Variation de `1 %` (`80 %` $\rightarrow$ `79 %` $\rightarrow$ `80 %`) |
 | `test_resume_playback_and_marker_click_seek` | Bascule entre 2 vidéos (`1.5 s` et `3.0 s`) + clic sur marqueur (`3.6 s`) | Reprise conservée par vidéo et saut au marqueur fonctionnel |
 | `test_summary_panel_saves_notes_and_invalid_media_emits_error` | Chargement d'un `.mkv` corrompu + édition/sauvegarde de la fiche | Signal `playback_error` émis sans plantage ; fiche sauvegardée |
