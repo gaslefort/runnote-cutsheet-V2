@@ -521,7 +521,7 @@ class VideoPlayerWidget(QWidget):
         if status in (QMediaPlayer.LoadingMedia, QMediaPlayer.BufferingMedia):
             self._status_label.setText("Chargement de la vidéo en cours...")
         elif status in (QMediaPlayer.LoadedMedia, QMediaPlayer.BufferedMedia):
-            self._status_label.setText("Prêt (Espace : Lire/Pause · M : Marqueur)")
+            self._status_label.setText("Prêt")
             self._try_start_initial_preview()
         elif status == QMediaPlayer.EndOfMedia:
             self._cancel_preview_state()
