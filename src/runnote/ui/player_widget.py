@@ -65,13 +65,14 @@ class _FullscreenVideoWindow(QWidget):
 
     def __init__(self) -> None:
         super().__init__(None, Qt.Window)
+        self.setObjectName("FullscreenWindow")
         self.setWindowTitle("RunNote & CutSheet V2 — Plein écran")
         self.setWindowIcon(
             QApplication.windowIcon()
             if not QApplication.windowIcon().isNull()
             else build_app_icon()
         )
-        self.setStyleSheet("background-color: #000000;")
+        self.setStyleSheet("QWidget#FullscreenWindow { background-color: #000000; }")
         self._layout = QVBoxLayout(self)
         self._layout.setContentsMargins(0, 0, 0, 0)
         self._layout.setSpacing(0)
@@ -242,35 +243,74 @@ class VideoPlayerWidget(QWidget):
                 color: #E6EDF3;
                 selection-background-color: #1F6FEB;
             }
+            QSlider {
+                background: transparent;
+                border: none;
+                min-height: 16px;
+            }
+            QSlider:focus {
+                background: transparent;
+                border: none;
+                outline: none;
+            }
             QSlider::groove:horizontal {
-                height: 3px;
+                height: 4px;
                 background: rgba(255, 255, 255, 65);
-                border-radius: 1px;
+                border: none;
+                border-radius: 2px;
             }
             QSlider::sub-page:horizontal {
                 background: #2F81F7;
-                border-radius: 1px;
+                border: none;
+                border-radius: 2px;
+            }
+            QSlider::add-page:horizontal {
+                background: rgba(255, 255, 255, 65);
+                border: none;
+                border-radius: 2px;
             }
             QSlider::handle:horizontal {
                 background: #FFFFFF;
-                width: 10px;
-                height: 10px;
+                border: none;
+                width: 12px;
+                height: 12px;
                 margin: -4px 0;
-                border-radius: 5px;
+                border-radius: 6px;
+            }
+            QSlider::handle:horizontal:hover {
+                background: #F0F6FC;
+            }
+            QSlider#TimelineSlider {
+                background: transparent;
+                border: none;
+                min-height: 18px;
             }
             QSlider#TimelineSlider::groove:horizontal {
                 height: 4px;
-                background: rgba(255, 255, 255, 70);
+                background: rgba(255, 255, 255, 75);
+                border: none;
+                border-radius: 2px;
             }
             QSlider#TimelineSlider::sub-page:horizontal {
                 background: #E11D48;
+                border: none;
+                border-radius: 2px;
+            }
+            QSlider#TimelineSlider::add-page:horizontal {
+                background: rgba(255, 255, 255, 75);
+                border: none;
+                border-radius: 2px;
             }
             QSlider#TimelineSlider::handle:horizontal {
                 background: #F43F5E;
-                width: 11px;
-                height: 11px;
+                border: none;
+                width: 12px;
+                height: 12px;
                 margin: -4px 0;
-                border-radius: 5px;
+                border-radius: 6px;
+            }
+            QSlider#TimelineSlider::handle:horizontal:hover {
+                background: #FB7185;
             }
         """)
         overlay_layout = QVBoxLayout(self._controls_overlay)
